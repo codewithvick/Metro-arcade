@@ -35,17 +35,17 @@ export function SettingsModal({
   const [confirmReset, setConfirmReset] = useState(false);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-5">
-      <div className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-xl bg-[#070b14] border border-white/15 p-5 sm:p-6 shadow-2xl">
-        <div className="flex items-center justify-between pb-4 border-b border-white/10">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-2.5 sm:p-5">
+      <div className="w-full max-w-2xl max-h-[94vh] overflow-y-auto bg-[#070b14] border-2 border-white shadow-[6px_6px_0px_0px_#2563eb] p-4 sm:p-6">
+        <div className="flex items-center justify-between pb-3.5 border-b-2 border-white/20">
           <div className="flex items-center gap-2.5">
             <Sliders className="w-5 h-5 text-blue-400" />
             <div>
-              <h2 className="font-display text-xl font-bold text-white">
-                System Settings & Controls
+              <h2 className="font-display text-lg sm:text-xl font-bold uppercase text-white">
+                System Settings &amp; Controls
               </h2>
-              <p className="text-[11px] text-slate-400">
-                Customize sensitivity, FOV, graphics, sky lighting, and local storage
+              <p className="text-[11px] font-medium text-slate-300">
+                Sensitivity, FOV, 3D graphics, sky lighting, and local storage
               </p>
             </div>
           </div>
@@ -53,14 +53,14 @@ export function SettingsModal({
             type="button"
             onClick={onClose}
             aria-label="Close settings"
-            className="rounded-lg bg-[#0d1424] hover:bg-blue-950 border border-white/15 p-2 text-white cursor-pointer"
+            className="bg-white text-black hover:bg-blue-50 border-2 border-black shadow-[3px_3px_0px_0px_#2563eb] p-2 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Category Tabs */}
-        <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-1.5 rounded-xl bg-[#0b1120] border border-white/12 p-1.5">
+        <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-black border-2 border-white p-1.5">
           {[
             {id: 'controls', label: 'Controls & Aim', icon: Gamepad2},
             {id: 'graphics', label: '3D Graphics', icon: Monitor},
@@ -74,10 +74,10 @@ export function SettingsModal({
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id as SettingsTab)}
-                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 px-2 text-xs font-bold transition-colors cursor-pointer ${
+                className={`flex items-center justify-center gap-1.5 py-2 px-2 text-xs font-extrabold uppercase transition-colors cursor-pointer ${
                   active
-                    ? 'bg-blue-600 text-white'
-                    : 'text-slate-300 hover:text-white hover:bg-white/5'
+                    ? 'bg-blue-600 text-white border-2 border-white shadow-[2px_2px_0px_0px_#000000]'
+                    : 'text-slate-300 border-2 border-transparent hover:text-white hover:bg-white/10'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -87,12 +87,12 @@ export function SettingsModal({
           })}
         </div>
 
-        <div className="mt-5 space-y-5">
+        <div className="mt-4 space-y-4">
           {tab === 'controls' && (
             <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="rounded-xl bg-[#0b1120] border border-white/12 p-4">
-                  <div className="flex items-center justify-between text-xs font-bold text-white mb-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="bg-[#0b1120] border-2 border-white shadow-[4px_4px_0px_0px_#000000] p-3.5">
+                  <div className="flex items-center justify-between text-xs font-extrabold uppercase text-white mb-2">
                     <span>FPS Mouse Sensitivity</span>
                     <span className="text-blue-400 tabular-nums">
                       {settings.mouseSensitivity.toFixed(2)}x
@@ -111,15 +111,15 @@ export function SettingsModal({
                     }
                     className="w-full accent-blue-500 cursor-pointer"
                   />
-                  <div className="mt-1 flex justify-between text-[10px] text-slate-400">
+                  <div className="mt-1 flex justify-between text-[10px] font-bold text-slate-400">
                     <span>Precision 0.2x</span>
                     <span>Fast 2.5x</span>
                   </div>
                 </div>
 
-                <div className="rounded-xl bg-[#0b1120] border border-white/12 p-4">
-                  <div className="flex items-center justify-between text-xs font-bold text-white mb-2">
-                    <span>Touch & Steering Sensitivity</span>
+                <div className="bg-[#0b1120] border-2 border-white shadow-[4px_4px_0px_0px_#000000] p-3.5">
+                  <div className="flex items-center justify-between text-xs font-extrabold uppercase text-white mb-2">
+                    <span>Touch &amp; Steering Sens</span>
                     <span className="text-blue-400 tabular-nums">
                       {settings.touchSensitivity.toFixed(2)}x
                     </span>
@@ -137,15 +137,15 @@ export function SettingsModal({
                     }
                     className="w-full accent-blue-500 cursor-pointer"
                   />
-                  <div className="mt-1 flex justify-between text-[10px] text-slate-400">
+                  <div className="mt-1 flex justify-between text-[10px] font-bold text-slate-400">
                     <span>Steady 0.4x</span>
                     <span>Responsive 2.2x</span>
                   </div>
                 </div>
               </div>
 
-              <div className="rounded-xl bg-[#0b1120] border border-white/12 p-4">
-                <div className="flex items-center justify-between text-xs font-bold text-white mb-2">
+              <div className="bg-[#0b1120] border-2 border-white shadow-[4px_4px_0px_0px_#000000] p-3.5">
+                <div className="flex items-center justify-between text-xs font-extrabold uppercase text-white mb-2">
                   <span>Camera Field of View (FOV)</span>
                   <span className="text-blue-400 tabular-nums">{settings.fov}°</span>
                 </div>
@@ -159,7 +159,7 @@ export function SettingsModal({
                   }
                   className="w-full accent-blue-500 cursor-pointer"
                 />
-                <div className="mt-1 flex justify-between text-[10px] text-slate-400">
+                <div className="mt-1 flex justify-between text-[10px] font-bold text-slate-400">
                   <span>60° Narrow</span>
                   <span>75° Standard</span>
                   <span>95° Wide</span>
@@ -183,7 +183,7 @@ export function SettingsModal({
                   {
                     key: 'showControlsHints' as const,
                     title: 'Control Prompts',
-                    sub: 'On-screen button hints',
+                    sub: 'On-screen hints',
                     val: settings.showControlsHints,
                   },
                 ].map((toggle) => (
@@ -193,15 +193,17 @@ export function SettingsModal({
                     onClick={() =>
                       onUpdateSettings({...settings, [toggle.key]: !toggle.val})
                     }
-                    className="flex items-center justify-between rounded-xl bg-[#0b1120] border border-white/12 px-3.5 py-3 text-left cursor-pointer hover:border-white/25"
+                    className="flex items-center justify-between bg-[#0b1120] border-2 border-white shadow-[3px_3px_0px_0px_#000000] px-3 py-2.5 text-left cursor-pointer hover:border-blue-400"
                   >
                     <div>
-                      <div className="text-xs font-bold text-white">{toggle.title}</div>
+                      <div className="text-xs font-extrabold uppercase text-white">{toggle.title}</div>
                       <div className="text-[10px] text-slate-400">{toggle.sub}</div>
                     </div>
                     <span
-                      className={`rounded-md px-2 py-1 text-[11px] font-bold ${
-                        toggle.val ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-400'
+                      className={`border-2 px-2 py-0.5 text-[11px] font-extrabold ${
+                        toggle.val
+                          ? 'bg-blue-600 text-white border-white'
+                          : 'bg-black text-slate-400 border-white/40'
                       }`}
                     >
                       {toggle.val ? 'ON' : 'OFF'}
@@ -210,8 +212,8 @@ export function SettingsModal({
                 ))}
               </div>
 
-              <div className="rounded-xl bg-black/50 border border-white/10 p-4">
-                <div className="text-xs font-bold text-blue-400 mb-2">
+              <div className="bg-black border-2 border-blue-500 shadow-[4px_4px_0px_0px_#2563eb] p-3.5">
+                <div className="text-xs font-extrabold uppercase text-blue-400 mb-2">
                   Universal Controls Reference
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-300">
@@ -225,7 +227,7 @@ export function SettingsModal({
                   </div>
                   <div>
                     <strong className="text-white">Strike Protocol FPS:</strong> WASD Move · Mouse
-                    Aim/Fire · Right-Click ADS · R Reload · 1/2/3 Weapon
+                    Aim/Fire · Right-Click ADS · R Reload
                   </div>
                   <div>
                     <strong className="text-white">Casefile Zero 3D:</strong> Click 3D Evidence ·
@@ -239,7 +241,7 @@ export function SettingsModal({
           {tab === 'graphics' && (
             <>
               <div>
-                <div className="text-xs font-bold text-white mb-2">
+                <div className="text-xs font-extrabold uppercase text-white mb-2">
                   3D WebGL Rendering Quality
                 </div>
                 <div className="grid grid-cols-3 gap-2">
@@ -248,10 +250,10 @@ export function SettingsModal({
                       key={q}
                       type="button"
                       onClick={() => onUpdateSettings({...settings, graphicsQuality: q})}
-                      className={`rounded-lg py-2.5 text-xs font-bold border capitalize transition-colors cursor-pointer ${
+                      className={`py-2.5 text-xs font-extrabold uppercase border-2 transition-colors cursor-pointer ${
                         settings.graphicsQuality === q
-                          ? 'bg-blue-600 text-white border-blue-400'
-                          : 'bg-[#0b1120] text-slate-300 border-white/12 hover:border-white/30'
+                          ? 'bg-blue-600 text-white border-white shadow-[3px_3px_0px_0px_#000000]'
+                          : 'bg-[#0b1120] text-slate-300 border-white/60 hover:border-blue-400'
                       }`}
                     >
                       {q}
@@ -261,8 +263,8 @@ export function SettingsModal({
               </div>
 
               <div>
-                <div className="text-xs font-bold text-white mb-2">
-                  City Skyline & Atmosphere Theme
+                <div className="text-xs font-extrabold uppercase text-white mb-2">
+                  City Skyline &amp; Atmosphere Theme
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   {(Object.keys(SKY_THEME_CONFIG) as SkyTheme[]).map((themeKey) => (
@@ -270,10 +272,10 @@ export function SettingsModal({
                       key={themeKey}
                       type="button"
                       onClick={() => onUpdateSettings({...settings, skyTheme: themeKey})}
-                      className={`rounded-lg py-2.5 px-2 text-xs font-bold border transition-colors cursor-pointer ${
+                      className={`py-2.5 px-2 text-xs font-extrabold uppercase border-2 transition-colors cursor-pointer ${
                         settings.skyTheme === themeKey
-                          ? 'bg-white text-black border-white'
-                          : 'bg-[#0b1120] text-slate-300 border-white/12 hover:border-white/30'
+                          ? 'bg-white text-black border-black shadow-[3px_3px_0px_0px_#2563eb]'
+                          : 'bg-[#0b1120] text-slate-300 border-white/60 hover:border-blue-400'
                       }`}
                     >
                       {SKY_THEME_CONFIG[themeKey].label}
@@ -282,9 +284,9 @@ export function SettingsModal({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between rounded-xl bg-[#0b1120] border border-white/12 px-4 py-3">
+              <div className="flex items-center justify-between bg-[#0b1120] border-2 border-white shadow-[4px_4px_0px_0px_#000000] px-4 py-3">
                 <div>
-                  <div className="text-xs font-bold text-white">Dynamic Camera Shake</div>
+                  <div className="text-xs font-extrabold uppercase text-white">Dynamic Camera Shake</div>
                   <div className="text-[11px] text-slate-400">
                     Impact feedback during takedowns, gunfire, and crashes
                   </div>
@@ -294,10 +296,10 @@ export function SettingsModal({
                   onClick={() =>
                     onUpdateSettings({...settings, cameraShake: !settings.cameraShake})
                   }
-                  className={`rounded-md px-3 py-1.5 text-xs font-bold cursor-pointer ${
+                  className={`border-2 px-3 py-1.5 text-xs font-extrabold uppercase cursor-pointer ${
                     settings.cameraShake
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-slate-800 text-slate-400'
+                      ? 'bg-blue-600 text-white border-white'
+                      : 'bg-black text-slate-400 border-white/50'
                   }`}
                 >
                   {settings.cameraShake ? 'ON' : 'OFF'}
@@ -307,10 +309,12 @@ export function SettingsModal({
           )}
 
           {tab === 'audio' && (
-            <div className="rounded-xl bg-[#0b1120] border border-white/12 p-5 space-y-4">
+            <div className="bg-[#0b1120] border-2 border-white shadow-[4px_4px_0px_0px_#000000] p-4 sm:p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <div className="text-sm font-bold text-white">Master Synth & Weapon Audio</div>
+                  <div className="text-sm font-extrabold uppercase text-white">
+                    Master Synth &amp; Weapon Audio
+                  </div>
                   <div className="text-xs text-slate-400">
                     Procedural offline Web Audio sound effects
                   </div>
@@ -318,8 +322,10 @@ export function SettingsModal({
                 <button
                   type="button"
                   onClick={onToggleSound}
-                  className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold cursor-pointer ${
-                    soundEnabled ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-400'
+                  className={`flex items-center gap-1.5 border-2 px-3 py-2 text-xs font-extrabold uppercase cursor-pointer ${
+                    soundEnabled
+                      ? 'bg-blue-600 text-white border-white'
+                      : 'bg-black text-slate-400 border-white/50'
                   }`}
                 >
                   {soundEnabled ? (
@@ -335,7 +341,7 @@ export function SettingsModal({
               </div>
 
               <div>
-                <div className="flex justify-between text-xs font-semibold text-slate-300 mb-2 tabular-nums">
+                <div className="flex justify-between text-xs font-bold uppercase text-slate-300 mb-2 tabular-nums">
                   <span>Master Volume</span>
                   <span>{Math.round(settings.soundVolume * 100)}%</span>
                 </div>
@@ -354,10 +360,12 @@ export function SettingsModal({
           )}
 
           {tab === 'data' && (
-            <div className="space-y-4">
-              <div className="rounded-xl bg-[#0b1120] border border-white/12 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-3.5">
+              <div className="bg-[#0b1120] border-2 border-white shadow-[4px_4px_0px_0px_#000000] p-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <div className="text-xs font-bold text-white">Restore Default Settings</div>
+                  <div className="text-xs font-extrabold uppercase text-white">
+                    Restore Default Settings
+                  </div>
                   <div className="text-[11px] text-slate-400">
                     Resets sensitivity, FOV, and graphics without erasing coins or unlocks
                   </div>
@@ -365,15 +373,17 @@ export function SettingsModal({
                 <button
                   type="button"
                   onClick={() => onUpdateSettings({...DEFAULT_SETTINGS})}
-                  className="rounded-lg bg-white text-black hover:bg-slate-200 px-3.5 py-2 text-xs font-bold cursor-pointer"
+                  className="bg-white text-black hover:bg-blue-50 border-2 border-black shadow-[3px_3px_0px_0px_#2563eb] px-3.5 py-2 text-xs font-extrabold uppercase cursor-pointer"
                 >
                   Reset Settings
                 </button>
               </div>
 
-              <div className="rounded-xl bg-[#0b1120] border border-white/12 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="bg-[#0b1120] border-2 border-white shadow-[4px_4px_0px_0px_#000000] p-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <div className="text-xs font-bold text-white">Offline Local Storage Save</div>
+                  <div className="text-xs font-extrabold uppercase text-white">
+                    Offline Local Storage Save
+                  </div>
                   <div className="text-[11px] text-slate-400">
                     Clears high scores, coins, cars, skins, and solved casefiles
                   </div>
@@ -382,7 +392,7 @@ export function SettingsModal({
                   <button
                     type="button"
                     onClick={() => setConfirmReset(true)}
-                    className="flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-rose-950/60 border border-white/15 px-3 py-2 text-xs font-semibold text-rose-300 cursor-pointer"
+                    className="flex items-center gap-1.5 bg-black hover:bg-rose-950/60 border-2 border-rose-400 px-3 py-2 text-xs font-extrabold uppercase text-rose-300 cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     Reset All Progress
@@ -395,14 +405,14 @@ export function SettingsModal({
                         onResetProgress();
                         setConfirmReset(false);
                       }}
-                      className="rounded-md bg-rose-600 hover:bg-rose-500 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                      className="bg-rose-600 hover:bg-rose-500 border-2 border-white px-3 py-1.5 text-xs font-extrabold uppercase text-white cursor-pointer"
                     >
                       Confirm Wipe
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmReset(false)}
-                      className="rounded-md bg-slate-800 px-2.5 py-1.5 text-xs text-slate-300 cursor-pointer"
+                      className="bg-black border-2 border-white px-2.5 py-1.5 text-xs font-bold uppercase text-slate-300 cursor-pointer"
                     >
                       Cancel
                     </button>

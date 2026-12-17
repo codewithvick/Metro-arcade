@@ -37,31 +37,31 @@ function createTrackBedTexture(maxAnisotropy: number): THREE.CanvasTexture {
   canvas.height = 512;
   const ctx = canvas.getContext('2d')!;
 
-  ctx.fillStyle = '#222834';
+  ctx.fillStyle = '#334155';
   ctx.fillRect(0, 0, 512, 512);
 
   for (let i = 0; i < 4800; i++) {
     const x = (i * 73) % 512;
     const y = (i * 197 + Math.floor(i / 7) * 31) % 512;
-    const shade = 26 + (i % 34);
-    ctx.fillStyle = `rgb(${shade}, ${shade + 4}, ${shade + 12})`;
+    const shade = 48 + (i % 38);
+    ctx.fillStyle = `rgb(${shade}, ${shade + 7}, ${shade + 16})`;
     ctx.fillRect(x, y, 3, 3);
   }
 
   const laneCenters = [100, 256, 412];
   for (let y = 0; y < 512; y += 64) {
     for (const cx of laneCenters) {
-      ctx.fillStyle = '#3b2d23';
+      ctx.fillStyle = '#5c4033';
       ctx.fillRect(cx - 56, y + 10, 112, 22);
-      ctx.fillStyle = '#574233';
+      ctx.fillStyle = '#7c5844';
       ctx.fillRect(cx - 54, y + 12, 108, 6);
-      ctx.fillStyle = '#64748b';
+      ctx.fillStyle = '#94a3b8';
       ctx.fillRect(cx - 38, y + 12, 12, 18);
       ctx.fillRect(cx + 26, y + 12, 12, 18);
     }
   }
 
-  ctx.fillStyle = 'rgba(59, 130, 246, 0.25)';
+  ctx.fillStyle = 'rgba(56, 189, 248, 0.36)';
   ctx.fillRect(175, 0, 6, 512);
   ctx.fillRect(331, 0, 6, 512);
 
@@ -74,25 +74,25 @@ function createPlatformConcreteTexture(maxAnisotropy: number): THREE.CanvasTextu
   canvas.height = 512;
   const ctx = canvas.getContext('2d')!;
 
-  ctx.fillStyle = '#18202c';
+  ctx.fillStyle = '#475569';
   ctx.fillRect(0, 0, 256, 512);
 
   for (let i = 0; i < 1600; i++) {
     const x = (i * 53) % 256;
     const y = (i * 131) % 512;
-    const v = 28 + (i % 20);
-    ctx.fillStyle = `rgb(${v}, ${v + 6}, ${v + 16})`;
+    const v = 64 + (i % 26);
+    ctx.fillStyle = `rgb(${v}, ${v + 8}, ${v + 18})`;
     ctx.fillRect(x, y, 2, 2);
   }
 
   for (let y = 0; y < 512; y += 128) {
-    ctx.fillStyle = '#0f172a';
+    ctx.fillStyle = '#334155';
     ctx.fillRect(0, y, 256, 4);
   }
 
-  ctx.fillStyle = '#2563eb';
+  ctx.fillStyle = '#f59e0b';
   ctx.fillRect(0, 0, 20, 512);
-  ctx.fillStyle = '#f8fafc';
+  ctx.fillStyle = '#1e293b';
   for (let y = 8; y < 512; y += 24) {
     ctx.fillRect(4, y, 12, 12);
   }
@@ -106,10 +106,10 @@ function createBarrierStripeTexture(maxAnisotropy: number): THREE.CanvasTexture 
   canvas.height = 64;
   const ctx = canvas.getContext('2d')!;
 
-  ctx.fillStyle = '#f8fafc';
+  ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, 256, 64);
 
-  ctx.fillStyle = '#1d4ed8';
+  ctx.fillStyle = '#f97316';
   for (let x = -64; x < 320; x += 64) {
     ctx.beginPath();
     ctx.moveTo(x, 0);
@@ -225,12 +225,12 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   const trackBed = createTrackBedTexture(maxAnisotropy);
   const platformConcrete = createPlatformConcreteTexture(maxAnisotropy);
   const barrierStripes = createBarrierStripeTexture(maxAnisotropy);
-  const trainSideBlue = createTrainSideTexture(maxAnisotropy, '#1d4ed8', '#ffffff');
-  const trainSideCrimson = createTrainSideTexture(maxAnisotropy, '#0f172a', '#38bdf8');
-  const trainSideAmber = createTrainSideTexture(maxAnisotropy, '#334155', '#60a5fa');
-  const buildingFacadeA = createBuildingFacadeTexture(maxAnisotropy, '#0a0f1c', '#dbeafe', '#2563eb');
-  const buildingFacadeB = createBuildingFacadeTexture(maxAnisotropy, '#111827', '#93c5fd', '#38bdf8');
-  const buildingFacadeC = createBuildingFacadeTexture(maxAnisotropy, '#0f172a', '#f8fafc', '#1d4ed8');
+  const trainSideBlue = createTrainSideTexture(maxAnisotropy, '#2563eb', '#f8fafc');
+  const trainSideCrimson = createTrainSideTexture(maxAnisotropy, '#dc2626', '#fbbf24');
+  const trainSideAmber = createTrainSideTexture(maxAnisotropy, '#059669', '#ffffff');
+  const buildingFacadeA = createBuildingFacadeTexture(maxAnisotropy, '#1e293b', '#fde68a', '#38bdf8');
+  const buildingFacadeB = createBuildingFacadeTexture(maxAnisotropy, '#273549', '#7dd3fc', '#f59e0b');
+  const buildingFacadeC = createBuildingFacadeTexture(maxAnisotropy, '#1f2937', '#6ee7b7', '#60a5fa');
   const contactShadow = createRadialTexture('rgba(0,0,0,0.65)', 'rgba(0,0,0,0)');
   const sparkGlow = createRadialTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0)');
 

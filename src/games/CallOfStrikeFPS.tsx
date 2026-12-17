@@ -12,9 +12,12 @@ import {
 import {useEffect, useRef, useState} from 'react';
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {WEAPON_DEFINITIONS} from '../game/skins';
+import {createGltfRunnerInstance, type GltfRunnerInstance} from '../game/gltfAssets';
+import {createSkyDome} from '../game/scenery';
+import {CHARACTER_SKINS, WEAPON_DEFINITIONS} from '../game/skins';
 import {soundFX} from '../game/sound';
 import type {GameSettings, WeaponDefinition, WeaponId} from '../game/types';
+import {buildWeaponViewModel} from '../game/weapons3d';
 
 interface CallOfStrikeFPSProps {
   bestScore: number;
@@ -29,11 +32,16 @@ interface CallOfStrikeFPSProps {
 }
 
 interface ArenaObstacle {
+  x: number;
+  z: number;
+  w: number;
+  d: number;
   minX: number;
   maxX: number;
   minZ: number;
   maxZ: number;
   topY: number;
+  kind: 'container' | 'bunker' | 'crate';
 }
 
 interface EnemyBot {
@@ -61,18 +69,23 @@ interface TracerBolt {
   damage: number;
 }
 
+interface RadarBlip {
+  rx: number;
+  ry: number;
+}
+
 function createCompoundSignTexture(line1: string, line2: string): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 192;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#090e1a';
+  ctx.fillStyle = '#0f172a';
   ctx.fillRect(0, 0, 512, 192);
-  ctx.strokeStyle = '#2563eb';
+  ctx.strokeStyle = '#38bdf8';
   ctx.lineWidth = 8;
   ctx.strokeRect(8, 8, 496, 176);
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 42px sans-serif';
+  ctx.font = 'bold 40px sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText(line1, 256, 82);
   ctx.fillStyle = '#60a5fa';
@@ -84,97 +97,109 @@ function createCompoundSignTexture(line1: string, line2: string): THREE.CanvasTe
   return tex;
 }
 
-function buildWeaponViewModel(
-  weaponId: WeaponId,
-  track: <T extends {dispose: () => void}>(item: T) => T,
-): {
-  root: THREE.Group;
-  magMesh: THREE.Mesh;
-  muzzleFlash: THREE.Mesh;
-} {
-  const root = new THREE.Group();
+function createCompoundFloorTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 1024;
+  const ctx = canvas.getContext('2d')!;
 
-  const gunMetalMat = track(
-    new THREE.MeshStandardMaterial({color: 0x0f172a, roughness: 0.32, metalness: 0.88}),
-  );
-  const bodyAccentMat = track(
-    new THREE.MeshStandardMaterial({color: 0xf8fafc, roughness: 0.25, metalness: 0.55}),
-  );
-  const blueGlowMat = track(new THREE.MeshBasicMaterial({color: 0x38bdf8}));
-  const opticGlassMat = track(
-    new THREE.MeshBasicMaterial({color: 0x60a5fa, transparent: true, opacity: 0.45}),
-  );
+  // Sunlit concrete base
+  ctx.fillStyle = '#cbd5e1';
+  ctx.fillRect(0, 0, 1024, 1024);
 
-  const isSmg = weaponId === 'vx9-smg';
-  const isRail = weaponId === 'lr50-rail';
+  // Subtle concrete grain & expansion joints
+  for (let i = 0; i < 6500; i++) {
+    const x = (i * 137) % 1024;
+    const y = (i * 293) % 1024;
+    const v = 188 + (i % 24);
+    ctx.fillStyle = `rgb(${v}, ${v + 4}, ${v + 9})`;
+    ctx.fillRect(x, y, 2, 2);
+  }
 
-  const recLen = isSmg ? 0.34 : isRail ? 0.52 : 0.44;
-  const barrelLen = isSmg ? 0.18 : isRail ? 0.56 : 0.36;
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 3;
+  for (let g = 0; g <= 1024; g += 128) {
+    ctx.beginPath();
+    ctx.moveTo(g, 0);
+    ctx.lineTo(g, 1024);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, g);
+    ctx.lineTo(1024, g);
+    ctx.stroke();
+  }
 
-  // Receiver & white tactical shroud
-  const receiver = new THREE.Mesh(track(new THREE.BoxGeometry(0.068, 0.095, recLen)), gunMetalMat);
-  root.add(receiver);
+  // Painted Asphalt Helipad Landing Zone in center
+  ctx.fillStyle = '#334155';
+  ctx.beginPath();
+  ctx.arc(512, 512, 165, 0, Math.PI * 2);
+  ctx.fill();
 
-  const topRail = new THREE.Mesh(
-    track(new THREE.BoxGeometry(0.05, 0.022, recLen * 0.92)),
-    bodyAccentMat,
-  );
-  topRail.position.set(0, 0.058, -0.02);
-  root.add(topRail);
+  ctx.strokeStyle = '#f8fafc';
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.arc(512, 512, 146, 0, Math.PI * 2);
+  ctx.stroke();
 
-  // Barrel & cobalt accent core
-  const barrel = new THREE.Mesh(
-    track(new THREE.CylinderGeometry(isRail ? 0.018 : 0.014, isRail ? 0.02 : 0.015, barrelLen, 10)),
-    gunMetalMat,
-  );
-  barrel.rotation.x = Math.PI / 2;
-  barrel.position.set(0, 0.015, -recLen / 2 - barrelLen / 2 + 0.03);
-  root.add(barrel);
+  ctx.strokeStyle = '#2563eb';
+  ctx.lineWidth = 8;
+  ctx.setLineDash([28, 16]);
+  ctx.beginPath();
+  ctx.arc(512, 512, 124, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
 
-  const coilStrip = new THREE.Mesh(
-    track(new THREE.BoxGeometry(0.056, 0.014, barrelLen * 0.65)),
-    blueGlowMat,
-  );
-  coilStrip.position.set(0, 0.026, -recLen / 2 - barrelLen * 0.35);
-  root.add(coilStrip);
+  // Crisp White "H" mark
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(466, 456, 22, 112);
+  ctx.fillRect(536, 456, 22, 112);
+  ctx.fillRect(466, 502, 92, 22);
 
-  // Grip
-  const grip = new THREE.Mesh(track(new THREE.BoxGeometry(0.044, 0.11, 0.052)), gunMetalMat);
-  grip.position.set(0, -0.085, 0.1);
-  grip.rotation.x = 0.25;
-  root.add(grip);
+  // Perimeter safety stripe band
+  ctx.strokeStyle = '#2563eb';
+  ctx.lineWidth = 14;
+  ctx.strokeRect(36, 36, 952, 952);
 
-  // Detachable Magazine (animates smoothly on Reload!)
-  const magH = isSmg ? 0.17 : isRail ? 0.1 : 0.14;
-  const magMesh = new THREE.Mesh(
-    track(new THREE.BoxGeometry(0.038, magH, isSmg ? 0.04 : 0.065)),
-    bodyAccentMat,
-  );
-  magMesh.position.set(0, -0.095, -0.04);
-  magMesh.rotation.x = isSmg ? 0 : -0.15;
-  root.add(magMesh);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = Math.min(8, maxAniso);
+  tex.needsUpdate = true;
+  return tex;
+}
 
-  // Holographic Optic / Scope
-  const opticHousing = new THREE.Mesh(
-    track(new THREE.BoxGeometry(0.046, 0.048, isRail ? 0.16 : 0.075)),
-    gunMetalMat,
-  );
-  opticHousing.position.set(0, 0.092, 0.02);
-  root.add(opticHousing);
+function createContainerTexture(baseHex: string, stripeHex: string): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 256, 128);
+  for (let x = 0; x < 256; x += 16) {
+    ctx.fillStyle = 'rgba(0,0,0,0.16)';
+    ctx.fillRect(x, 0, 6, 128);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.fillRect(x + 6, 0, 3, 128);
+  }
+  ctx.fillStyle = stripeHex;
+  ctx.fillRect(0, 92, 256, 16);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
 
-  const reticleLens = new THREE.Mesh(track(new THREE.PlaneGeometry(0.034, 0.03)), opticGlassMat);
-  reticleLens.position.set(0, 0.094, 0.06);
-  root.add(reticleLens);
-
-  const muzzleFlash = new THREE.Mesh(
-    track(new THREE.OctahedronGeometry(0.055, 0)),
-    track(new THREE.MeshBasicMaterial({color: 0x93c5fd})),
-  );
-  muzzleFlash.position.set(0, 0.015, -recLen / 2 - barrelLen - 0.04);
-  muzzleFlash.visible = false;
-  root.add(muzzleFlash);
-
-  return {root, magMesh, muzzleFlash};
+function getWeaponBars(w: WeaponDefinition, lvl: number) {
+  const dmgBoost = 1 + lvl * 0.08;
+  const baseDmg = w.id === 'lr50-rail' ? 92 : w.id === 'm4-vanguard' ? 58 : 42;
+  const fireRate = w.id === 'vx9-smg' ? 90 : w.id === 'm4-vanguard' ? 74 : 28;
+  const accuracy = w.id === 'lr50-rail' ? 94 : w.id === 'm4-vanguard' ? 78 : 66;
+  const mobility = w.id === 'vx9-smg' ? 92 : w.id === 'm4-vanguard' ? 72 : 52;
+  return {
+    damage: Math.min(100, Math.round(baseDmg * dmgBoost)),
+    fireRate,
+    accuracy,
+    mobility,
+  };
 }
 
 export function CallOfStrikeFPS({
@@ -199,7 +224,24 @@ export function CallOfStrikeFPS({
   const activeWeaponDef: WeaponDefinition =
     WEAPON_DEFINITIONS.find((w) => w.id === activeWeapon) || WEAPON_DEFINITIONS[0];
 
-  const [hud, setHud] = useState({
+  const [hud, setHud] = useState<{
+    hp: number;
+    armor: number;
+    ammo: number;
+    maxAmmo: number;
+    reserve: number;
+    reloading: boolean;
+    reloadPct: number;
+    ads: boolean;
+    wave: number;
+    enemiesLeft: number;
+    elims: number;
+    score: number;
+    runCoins: number;
+    damageFlash: boolean;
+    radarEnemies: RadarBlip[];
+    radarObstacles: Array<{rx: number; ry: number; w: number; h: number}>;
+  }>({
     hp: 100,
     armor: 50,
     ammo: activeWeaponDef.magSize,
@@ -213,6 +255,9 @@ export function CallOfStrikeFPS({
     elims: 0,
     score: 0,
     runCoins: 0,
+    damageFlash: false,
+    radarEnemies: [],
+    radarObstacles: [],
   });
 
   const phaseRef = useRef(phase);
@@ -280,33 +325,9 @@ export function CallOfStrikeFPS({
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.1;
     renderer.shadowMap.enabled = !isSoftwareGl;
     container.appendChild(renderer.domElement);
-
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x060912);
-    scene.fog = new THREE.FogExp2(0x060912, 0.018);
-
-    const camera = new THREE.PerspectiveCamera(settingsRef.current.fov || 75, width / height, 0.05, 140);
-    const yawPivot = new THREE.Group();
-    const pitchPivot = new THREE.Group();
-    yawPivot.add(pitchPivot);
-    pitchPivot.add(camera);
-    scene.add(yawPivot);
-
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    pmrem.dispose();
-
-    scene.add(new THREE.HemisphereLight(0x93c5fd, 0x090d16, 0.85));
-    const keyLight = new THREE.DirectionalLight(0xf8fafc, 1.8);
-    keyLight.position.set(18, 32, 16);
-    keyLight.castShadow = !isSoftwareGl;
-    scene.add(keyLight);
-    const blueFill = new THREE.DirectionalLight(0x2563eb, 1.1);
-    blueFill.position.set(-20, 12, -18);
-    scene.add(blueFill);
 
     const disposables: Array<{dispose: () => void}> = [];
     const track = <T extends {dispose: () => void}>(item: T): T => {
@@ -314,27 +335,112 @@ export function CallOfStrikeFPS({
       return item;
     };
 
-    // 3D Tactical Arena (White / Black / Cobalt Blue Compound)
-    const floorMat = track(
-      new THREE.MeshStandardMaterial({color: 0x0b101b, roughness: 0.72, metalness: 0.2}),
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x93c5fd);
+    scene.fog = new THREE.FogExp2(0xdbeafe, 0.0042);
+
+    // Bright Crisp Daylight Sky Dome
+    const skyDome = createSkyDome('#1d4ed8', '#60a5fa', '#e0f2fe', track, 190);
+    scene.add(skyDome);
+
+    const camera = new THREE.PerspectiveCamera(
+      settingsRef.current.fov || 75,
+      width / height,
+      0.05,
+      260,
     );
-    const floor = new THREE.Mesh(track(new THREE.PlaneGeometry(52, 52)), floorMat);
+    const yawPivot = new THREE.Group();
+    const pitchPivot = new THREE.Group();
+    yawPivot.add(pitchPivot);
+    pitchPivot.add(camera);
+    scene.add(yawPivot);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTex;
+    pmrem.dispose();
+
+    scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x64748b, 1.15));
+    const sunKey = new THREE.DirectionalLight(0xfffbeb, 2.25);
+    sunKey.position.set(26, 42, 22);
+    sunKey.castShadow = !isSoftwareGl;
+    scene.add(sunKey);
+    const blueRim = new THREE.DirectionalLight(0x60a5fa, 0.85);
+    blueRim.position.set(-22, 16, -24);
+    scene.add(blueRim);
+
+    // Sunlit Helipad & Compound Concrete Slab
+    const maxAniso = renderer.capabilities.getMaxAnisotropy();
+    const compoundFloorTex = track(createCompoundFloorTexture(maxAniso));
+    const floorMat = track(
+      new THREE.MeshStandardMaterial({map: compoundFloorTex, roughness: 0.65, metalness: 0.08}),
+    );
+    const floor = new THREE.Mesh(track(new THREE.PlaneGeometry(54, 54)), floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     scene.add(floor);
 
-    const grid = new THREE.GridHelper(50, 25, 0x2563eb, 0x172033);
-    grid.position.y = 0.02;
-    scene.add(grid);
+    // Surrounding sunlit desert plateau & distant rocky hills outside perimeter walls
+    const outerDesert = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(280, 280)),
+      track(new THREE.MeshStandardMaterial({color: 0xd6b88d, roughness: 0.92})),
+    );
+    outerDesert.rotation.x = -Math.PI / 2;
+    outerDesert.position.y = -0.08;
+    scene.add(outerDesert);
+
+    const hillMat = track(new THREE.MeshStandardMaterial({color: 0x9a7b56, roughness: 0.88}));
+    for (const [hx, hz, rad, ht] of [
+      [-65, -72, 26, 18],
+      [-15, -88, 32, 22],
+      [48, -76, 28, 19],
+      [-74, 34, 24, 16],
+      [68, 42, 25, 17],
+    ] as Array<[number, number, number, number]>) {
+      const hill = new THREE.Mesh(track(new THREE.ConeGeometry(rad, ht, 7)), hillMat);
+      hill.position.set(hx, ht * 0.45, hz);
+      scene.add(hill);
+    }
 
     const wallMat = track(
-      new THREE.MeshStandardMaterial({color: 0x111827, roughness: 0.65, metalness: 0.35}),
+      new THREE.MeshStandardMaterial({color: 0x334155, roughness: 0.55, metalness: 0.25}),
     );
-    const whiteCrateMat = track(
-      new THREE.MeshStandardMaterial({color: 0xe2e8f0, roughness: 0.4, metalness: 0.25}),
+    const whiteWallMat = track(
+      new THREE.MeshStandardMaterial({color: 0xf8fafc, roughness: 0.4, metalness: 0.2}),
     );
-    const blueCrateMat = track(
-      new THREE.MeshStandardMaterial({color: 0x1d4ed8, roughness: 0.35, metalness: 0.55}),
+    const blueContainerMat = track(
+      new THREE.MeshStandardMaterial({
+        map: track(createContainerTexture('#1d4ed8', '#ffffff')),
+        roughness: 0.42,
+        metalness: 0.45,
+      }),
+    );
+    const crimsonContainerMat = track(
+      new THREE.MeshStandardMaterial({
+        map: track(createContainerTexture('#b91c1c', '#fbbf24')),
+        roughness: 0.44,
+        metalness: 0.4,
+      }),
+    );
+    const emeraldContainerMat = track(
+      new THREE.MeshStandardMaterial({
+        map: track(createContainerTexture('#047857', '#f8fafc')),
+        roughness: 0.44,
+        metalness: 0.38,
+      }),
+    );
+    const whiteContainerMat = track(
+      new THREE.MeshStandardMaterial({
+        map: track(createContainerTexture('#e2e8f0', '#2563eb')),
+        roughness: 0.42,
+        metalness: 0.35,
+      }),
+    );
+    const sandbagMat = track(
+      new THREE.MeshStandardMaterial({color: 0xc2a878, roughness: 0.85, metalness: 0.05}),
+    );
+    const crateMat = track(
+      new THREE.MeshStandardMaterial({color: 0xb45309, roughness: 0.55, metalness: 0.25}),
     );
     const glowMat = track(new THREE.MeshBasicMaterial({color: 0x38bdf8}));
 
@@ -347,66 +453,115 @@ export function CallOfStrikeFPS({
       h: number,
       d: number,
       mat: THREE.Material,
+      kind?: 'container' | 'bunker' | 'crate',
     ) => {
       const m = new THREE.Mesh(track(new THREE.BoxGeometry(w, h, d)), mat);
       m.position.set(x, y + h / 2, z);
       m.castShadow = true;
       m.receiveShadow = true;
       scene.add(m);
-      obstacles.push({
-        minX: x - w / 2 - 0.45,
-        maxX: x + w / 2 + 0.45,
-        minZ: z - d / 2 - 0.45,
-        maxZ: z + d / 2 + 0.45,
-        topY: y + h,
-      });
+      if (kind) {
+        obstacles.push({
+          x,
+          z,
+          w,
+          d,
+          minX: x - w / 2 - 0.45,
+          maxX: x + w / 2 + 0.45,
+          minZ: z - d / 2 - 0.45,
+          maxZ: z + d / 2 + 0.45,
+          topY: y + h,
+          kind,
+        });
+      }
       return m;
     };
 
-    // Perimeter Fortified Walls
-    addBlock(0, 0, -25, 52, 6, 1.5, wallMat);
-    addBlock(0, 0, 25, 52, 6, 1.5, wallMat);
-    addBlock(-25, 0, 0, 1.5, 6, 52, wallMat);
-    addBlock(25, 0, 0, 1.5, 6, 52, wallMat);
+    // Perimeter Fortified Concrete Barriers (low enough to reveal blue sky & mountains!)
+    addBlock(0, 0, -25.8, 53, 3.6, 1.4, wallMat);
+    addBlock(0, 0, 25.8, 53, 3.6, 1.4, wallMat);
+    addBlock(-25.8, 0, 0, 1.4, 3.6, 53, wallMat);
+    addBlock(25.8, 0, 0, 1.4, 3.6, 53, wallMat);
 
-    // Tactical Containers & Cover Stands
-    addBlock(-10, 0, -9, 5.2, 2.7, 2.4, blueCrateMat);
-    addBlock(10, 0, -9, 5.2, 2.7, 2.4, whiteCrateMat);
-    addBlock(-11, 0, 9, 4.8, 2.6, 2.4, whiteCrateMat);
-    addBlock(11, 0, 9, 4.8, 2.6, 2.4, blueCrateMat);
-    addBlock(0, 0, 0, 4.2, 1.55, 4.2, wallMat); // Central bunker stand
-    addBlock(-4.8, 0, 0, 1.6, 1.15, 2.6, whiteCrateMat);
-    addBlock(4.8, 0, 0, 1.6, 1.15, 2.6, whiteCrateMat);
-    addBlock(0, 0, -14.5, 3.6, 1.2, 1.1, blueCrateMat);
-    addBlock(0, 0, 14.5, 3.6, 1.2, 1.1, blueCrateMat);
+    // Cobalt Perimeter Stripes on Compound Walls
+    const stripZ = new THREE.Mesh(track(new THREE.BoxGeometry(51, 0.28, 1.5)), blueContainerMat);
+    stripZ.position.set(0, 3.2, -25.8);
+    scene.add(stripZ);
 
-    // 3D Tactical Arena Signs & Supply Stands
-    const signTexA = track(createCompoundSignTexture('SECTOR 9 COMPOUND', 'CLEAR HOSTILE UNITS'));
+    // Multi-color Shipping Containers, Sandbag Bunkers, and Tactical Cover Stands
+    addBlock(-11.5, 0, -10.5, 6.0, 2.75, 2.5, blueContainerMat, 'container');
+    addBlock(11.5, 0, -10.5, 6.0, 2.75, 2.5, crimsonContainerMat, 'container');
+    addBlock(-12, 0, 10, 5.4, 2.7, 2.5, emeraldContainerMat, 'container');
+    addBlock(12, 0, 10, 5.4, 2.7, 2.5, whiteContainerMat, 'container');
+
+    // Center Helipad Low Sandbag Cover & Composite Crates
+    addBlock(-5.5, 0, 0, 1.5, 1.15, 3.4, sandbagMat, 'bunker');
+    addBlock(5.5, 0, 0, 1.5, 1.15, 3.4, sandbagMat, 'bunker');
+    addBlock(0, 0, -15.5, 4.2, 1.3, 1.3, crateMat, 'crate');
+    addBlock(0, 0, 13.5, 4.0, 1.25, 1.25, sandbagMat, 'bunker');
+
+    // Watchtower & Radar Mast in compound corners
+    const towerX = 20;
+    const towerZ = -20;
+    for (const dx of [-1.4, 1.4]) {
+      for (const dz of [-1.4, 1.4]) {
+        const leg = new THREE.Mesh(track(new THREE.BoxGeometry(0.28, 7.5, 0.28)), wallMat);
+        leg.position.set(towerX + dx, 3.75, towerZ + dz);
+        scene.add(leg);
+      }
+    }
+    const deck = new THREE.Mesh(track(new THREE.BoxGeometry(3.8, 0.35, 3.8)), whiteWallMat);
+    deck.position.set(towerX, 7.6, towerZ);
+    scene.add(deck);
+    const towerRoof = new THREE.Mesh(track(new THREE.BoxGeometry(4.2, 0.25, 4.2)), blueContainerMat);
+    towerRoof.position.set(towerX, 10.4, towerZ);
+    scene.add(towerRoof);
+
+    // Radar Communications Dish on Opposite Corner
+    const radarMast = new THREE.Mesh(track(new THREE.CylinderGeometry(0.18, 0.26, 9.2, 8)), wallMat);
+    radarMast.position.set(-20, 4.6, -20);
+    scene.add(radarMast);
+    const radarDish = new THREE.Mesh(
+      track(new THREE.CylinderGeometry(1.4, 0.25, 0.65, 14)),
+      whiteWallMat,
+    );
+    radarDish.position.set(-20, 9.4, -20);
+    radarDish.rotation.x = Math.PI / 3;
+    scene.add(radarDish);
+
+    // Compound Tactical Signage
+    const signTexA = track(createCompoundSignTexture('OUTPOST BASE 9', 'ELIMINATE HOSTILE SQUAD'));
     const signBoard = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(7.2, 2.6)),
+      track(new THREE.PlaneGeometry(7.6, 2.7)),
       track(new THREE.MeshBasicMaterial({map: signTexA})),
     );
-    signBoard.position.set(0, 3.8, -24.1);
+    signBoard.position.set(0, 4.6, -25.0);
     scene.add(signBoard);
 
     const supplyCoords: Array<[number, number]> = [
-      [-16, 0],
-      [16, 0],
+      [-17.5, 0],
+      [17.5, 0],
     ];
     for (const [sx, sz] of supplyCoords) {
-      const stand = new THREE.Mesh(track(new THREE.BoxGeometry(1.4, 0.9, 1.4)), whiteCrateMat);
-      stand.position.set(sx, 0.45, sz);
+      const stand = new THREE.Mesh(track(new THREE.BoxGeometry(1.45, 0.95, 1.45)), whiteWallMat);
+      stand.position.set(sx, 0.48, sz);
       scene.add(stand);
-      const ring = new THREE.Mesh(track(new THREE.TorusGeometry(0.9, 0.05, 8, 24)), glowMat);
+      const ring = new THREE.Mesh(track(new THREE.TorusGeometry(0.95, 0.06, 8, 24)), glowMat);
       ring.rotation.x = Math.PI / 2;
-      ring.position.set(sx, 0.1, sz);
+      ring.position.set(sx, 0.08, sz);
       scene.add(ring);
     }
 
     // Weapon ViewModels mapped per WeaponId
     const viewModelHolders = new Map<
       WeaponId,
-      {root: THREE.Group; magMesh: THREE.Mesh; muzzleFlash: THREE.Mesh}
+      {
+        root: THREE.Group;
+        magMesh: THREE.Mesh;
+        boltHandle: THREE.Mesh;
+        muzzleFlash: THREE.Mesh;
+        opticAnchorY: number;
+      }
     >();
     const weaponRigRoot = new THREE.Group();
     camera.add(weaponRigRoot);
@@ -417,6 +572,24 @@ export function CallOfStrikeFPS({
       viewModelHolders.set(wDef.id, built);
     }
 
+    // Live 3D Standing Lobby Soldier in menu phase (COD Mobile Operator Lobby look!)
+    const lobbySoldierGroup = new THREE.Group();
+    lobbySoldierGroup.position.set(0, 0, 0.5);
+    scene.add(lobbySoldierGroup);
+    let lobbyRunner: GltfRunnerInstance | null = null;
+    const soldierSkin =
+      CHARACTER_SKINS.find((s) => s.id === 'vex-brawler') || CHARACTER_SKINS[1];
+    createGltfRunnerInstance(soldierSkin)
+      .then((inst) => {
+        if (disposed) {
+          inst.dispose();
+          return;
+        }
+        lobbyRunner = inst;
+        lobbySoldierGroup.add(inst.root);
+      })
+      .catch(() => {});
+
     // Arena AI Bots & Tracers
     let enemies: EnemyBot[] = [];
     let tracers: TracerBolt[] = [];
@@ -424,7 +597,7 @@ export function CallOfStrikeFPS({
     let botIdSeq = 1;
 
     const botArmorMat = track(
-      new THREE.MeshStandardMaterial({color: 0x0f172a, roughness: 0.45, metalness: 0.65}),
+      new THREE.MeshStandardMaterial({color: 0x0f172a, roughness: 0.42, metalness: 0.6}),
     );
     const botTrimMat = track(
       new THREE.MeshStandardMaterial({color: 0xe2e8f0, roughness: 0.3, metalness: 0.4}),
@@ -442,13 +615,13 @@ export function CallOfStrikeFPS({
 
     const spawnBot = (waveNum: number) => {
       const spawns: Array<[number, number]> = [
-        [-19, -19],
-        [19, -19],
-        [-19, 19],
-        [19, 19],
-        [0, -20],
-        [-20, 0],
-        [20, 0],
+        [-20, -20],
+        [20, -20],
+        [-20, 20],
+        [20, 20],
+        [0, -21],
+        [-21, 0],
+        [21, 0],
       ];
       const [bx, bz] = spawns[Math.floor(Math.random() * spawns.length)];
       const group = new THREE.Group();
@@ -528,7 +701,7 @@ export function CallOfStrikeFPS({
     // Player runtime state
     let px = 0;
     let py = 0;
-    let pz = 17;
+    let pz = 18;
     let vy = 0;
     let yaw = 0;
     let pitch = 0;
@@ -541,6 +714,7 @@ export function CallOfStrikeFPS({
     let walkPhase = 0;
     let recoilOffset = 0;
     let muzzleTimer = 0;
+    let damageFlashTimer = 0;
     let lastShotMs = 0;
     let triggerReleasedSinceLastShot = true;
 
@@ -579,7 +753,7 @@ export function CallOfStrikeFPS({
       clearEntities();
       px = 0;
       py = 0;
-      pz = 17.5;
+      pz = 18.5;
       vy = 0;
       yaw = 0;
       pitch = 0;
@@ -592,6 +766,7 @@ export function CallOfStrikeFPS({
       reloadTimer = 0;
       recoilOffset = 0;
       muzzleTimer = 0;
+      damageFlashTimer = 0;
 
       for (const w of WEAPON_DEFINITIONS) {
         const st = getWeaponStats(w.id);
@@ -632,8 +807,8 @@ export function CallOfStrikeFPS({
     };
 
     const resolveCollision = (nx: number, nz: number, curY: number): [number, number] => {
-      let rx = THREE.MathUtils.clamp(nx, -23.6, 23.6);
-      let rz = THREE.MathUtils.clamp(nz, -23.6, 23.6);
+      let rx = THREE.MathUtils.clamp(nx, -24.0, 24.0);
+      let rz = THREE.MathUtils.clamp(nz, -24.0, 24.0);
       for (const obs of obstacles) {
         if (curY >= obs.topY - 0.1) continue;
         if (rx > obs.minX && rx < obs.maxX && rz > obs.minZ && rz < obs.maxZ) {
@@ -733,10 +908,18 @@ export function CallOfStrikeFPS({
 
       if (phaseRef.current === 'menu') {
         weaponRigRoot.visible = false;
-        yawPivot.position.set(Math.sin(elapsed * 0.2) * 14, 7.5, Math.cos(elapsed * 0.2) * 18);
-        yawPivot.rotation.y = elapsed * 0.2 + Math.PI * 0.15;
-        pitchPivot.rotation.x = -0.32;
+        lobbySoldierGroup.visible = true;
+        if (lobbyRunner) {
+          lobbyRunner.updatePose('idle', delta, elapsed, 0, 0);
+        }
+        const orbitAngle = elapsed * 0.28;
+        yawPivot.position.set(Math.sin(orbitAngle) * 3.8, 1.85, 0.5 + Math.cos(orbitAngle) * 3.8);
+        yawPivot.rotation.y = orbitAngle;
+        pitchPivot.rotation.x = -0.14;
+        camera.fov = 52;
+        camera.updateProjectionMatrix();
       } else if (phaseRef.current === 'playing') {
+        lobbySoldierGroup.visible = false;
         weaponRigRoot.visible = true;
         const inp = inputRef.current;
 
@@ -772,14 +955,14 @@ export function CallOfStrikeFPS({
         const moveZ = (inp.back ? 1 : 0) - (inp.forward ? 1 : 0);
         const moveX = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
         const moving = moveX !== 0 || moveZ !== 0;
-        const sprinting = (inp.sprint || settingsRef.current.autoSprint) && moving && !inp.ads && !inp.crouch;
+        const sprinting =
+          (inp.sprint || settingsRef.current.autoSprint) && moving && !inp.ads && !inp.crouch;
         const moveSpeed = inp.crouch ? 4.2 : sprinting ? 9.8 : inp.ads ? 4.8 : 7.0;
 
         if (moving) {
-          const dirVec = new THREE.Vector3(moveX, 0, moveZ).normalize().applyAxisAngle(
-            new THREE.Vector3(0, 1, 0),
-            yaw,
-          );
+          const dirVec = new THREE.Vector3(moveX, 0, moveZ)
+            .normalize()
+            .applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
           const [nx, nz] = resolveCollision(
             px + dirVec.x * moveSpeed * delta,
             pz + dirVec.z * moveSpeed * delta,
@@ -807,7 +990,10 @@ export function CallOfStrikeFPS({
             supplyCooldown = 6;
             for (const w of WEAPON_DEFINITIONS) {
               const st = getWeaponStats(w.id);
-              ammoMap[w.id].reserve = Math.min(st.magSize * 5, ammoMap[w.id].reserve + st.magSize * 2);
+              ammoMap[w.id].reserve = Math.min(
+                st.magSize * 5,
+                ammoMap[w.id].reserve + st.magSize * 2,
+              );
             }
             hp = Math.min(100, hp + 20);
             soundFX.playPowerUp();
@@ -855,7 +1041,11 @@ export function CallOfStrikeFPS({
             pitch = Math.min(1.35, pitch + (weaponRef.current === 'lr50-rail' ? 0.035 : 0.01));
 
             soundFX.playTone(
-              weaponRef.current === 'lr50-rail' ? 160 : weaponRef.current === 'vx9-smg' ? 420 : 280,
+              weaponRef.current === 'lr50-rail'
+                ? 160
+                : weaponRef.current === 'vx9-smg'
+                  ? 420
+                  : 280,
               0.08,
               'sawtooth',
             );
@@ -918,13 +1108,15 @@ export function CallOfStrikeFPS({
         recoilOffset = THREE.MathUtils.damp(recoilOffset, 0, 16, delta);
         if (muzzleTimer > 0) muzzleTimer -= delta;
         activeVM.muzzleFlash.visible = muzzleTimer > 0;
+        activeVM.boltHandle.position.z = 0.03 + recoilOffset * 0.45;
 
         const bobX = moving ? Math.cos(walkPhase) * (inp.ads ? 0.002 : 0.009) : 0;
         const bobY = moving ? Math.abs(Math.sin(walkPhase)) * (inp.ads ? 0.002 : 0.011) : 0;
 
-        const targetGunX = inp.ads ? 0 : 0.22;
-        const targetGunY = inp.ads ? -0.115 : -0.19;
-        const targetGunZ = (inp.ads ? -0.34 : -0.44) + recoilOffset;
+        // Precision holographic optic alignment on ADS
+        const targetGunX = inp.ads ? 0 : 0.21;
+        const targetGunY = inp.ads ? -activeVM.opticAnchorY : -0.185;
+        const targetGunZ = (inp.ads ? -0.28 : -0.41) + recoilOffset;
 
         activeVM.root.position.x = THREE.MathUtils.damp(
           activeVM.root.position.x,
@@ -949,14 +1141,14 @@ export function CallOfStrikeFPS({
           const rProg = 1 - reloadTimer / reloadDuration;
           const tilt = Math.sin(rProg * Math.PI);
           activeVM.root.rotation.set(-0.35 * tilt, 0.22 * tilt, 0.45 * tilt);
-          activeVM.magMesh.position.y = -0.095 - Math.sin(rProg * Math.PI) * 0.16;
+          activeVM.magMesh.position.y = -0.092 - Math.sin(rProg * Math.PI) * 0.16;
         } else {
           activeVM.root.rotation.set(
             recoilOffset * 1.4,
             sprinting ? 0.24 : 0,
             sprinting ? -0.18 : 0,
           );
-          activeVM.magMesh.position.y = -0.095;
+          activeVM.magMesh.position.y = -0.092;
         }
 
         // Update AI Hostiles
@@ -1030,10 +1222,7 @@ export function CallOfStrikeFPS({
           t.mesh.position.addScaledVector(t.vel, delta);
 
           if (t.fromEnemy) {
-            const pDist = Math.hypot(
-              t.mesh.position.x - px,
-              t.mesh.position.z - pz,
-            );
+            const pDist = Math.hypot(t.mesh.position.x - px, t.mesh.position.z - pz);
             if (pDist < 0.7 && Math.abs(t.mesh.position.y - (py + 1.2)) < 0.95) {
               if (armor > 0) {
                 const absorb = Math.min(armor, t.damage);
@@ -1042,6 +1231,7 @@ export function CallOfStrikeFPS({
               } else {
                 hp -= t.damage;
               }
+              damageFlashTimer = 0.25;
               soundFX.playCrash();
               scene.remove(t.mesh);
               tracers.splice(i, 1);
@@ -1072,10 +1262,42 @@ export function CallOfStrikeFPS({
           killFeedTimer -= delta;
           if (killFeedTimer <= 0) setKillFeed('');
         }
+        if (damageFlashTimer > 0) damageFlashTimer = Math.max(0, damageFlashTimer - delta);
 
         hudSyncTimer += delta;
         if (hudSyncTimer >= 0.06) {
           hudSyncTimer = 0;
+          const cosY = Math.cos(yaw);
+          const sinY = Math.sin(yaw);
+          const radarScale = 1.7;
+
+          // Transform live enemies into player-facing radar coordinates
+          const radarEnemies: RadarBlip[] = [];
+          for (const e of enemies) {
+            if (e.dead) continue;
+            const wx = e.group.position.x - px;
+            const wz = e.group.position.z - pz;
+            const localX = wx * cosY - wz * sinY;
+            const localZ = wx * sinY + wz * cosY;
+            radarEnemies.push({
+              rx: THREE.MathUtils.clamp(50 + localX * radarScale, 8, 92),
+              ry: THREE.MathUtils.clamp(50 + localZ * radarScale, 8, 92),
+            });
+          }
+
+          const radarObstacles = obstacles.map((obs) => {
+            const wx = obs.x - px;
+            const wz = obs.z - pz;
+            const localX = wx * cosY - wz * sinY;
+            const localZ = wx * sinY + wz * cosY;
+            return {
+              rx: 50 + localX * radarScale,
+              ry: 50 + localZ * radarScale,
+              w: Math.max(4, obs.w * radarScale),
+              h: Math.max(4, obs.d * radarScale),
+            };
+          });
+
           setHud({
             hp: Math.max(0, Math.round(hp)),
             armor: Math.max(0, Math.round(armor)),
@@ -1090,6 +1312,9 @@ export function CallOfStrikeFPS({
             elims,
             score: Math.floor(score),
             runCoins,
+            damageFlash: damageFlashTimer > 0 || hp < 30,
+            radarEnemies,
+            radarObstacles,
           });
         }
       }
@@ -1144,44 +1369,84 @@ export function CallOfStrikeFPS({
       window.removeEventListener('mouseup', onMouseUp);
       renderer.domElement.removeEventListener('contextmenu', onContextMenu);
       document.removeEventListener('pointerlockchange', onPointerLockChange);
+      lobbyRunner?.dispose();
       clearEntities();
       renderer.domElement.remove();
+      envTex.dispose();
       disposables.forEach((d) => d.dispose());
       renderer.dispose();
     };
   }, [onFinishRun]);
 
   return (
-    <div className="relative w-full h-full overflow-hidden bg-[#060912] text-white select-none">
+    <div className="relative w-full h-full overflow-hidden bg-[#93c5fd] text-white select-none">
       <div ref={mountRef} className="absolute inset-0 w-full h-full" />
 
+      {/* Low-HP / Damage Hit Edge Flash */}
+      {phase === 'playing' && hud.damageFlash && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-10 border-[10px] border-red-500/45"
+          style={{boxShadow: 'inset 0 0 80px rgba(239, 68, 68, 0.45)'}}
+        />
+      )}
+
       {/* Top Tactical HUD */}
-      <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between gap-2 px-3 py-2.5 sm:px-5 sm:py-4">
-        <button
-          type="button"
-          onClick={() => {
-            document.exitPointerLock?.();
-            onExit();
-          }}
-          className="pointer-events-auto flex items-center gap-1.5 rounded-lg bg-black/85 border border-white/15 px-2.5 py-2 sm:px-3 text-xs font-semibold text-white hover:border-blue-400 cursor-pointer"
-        >
-          <ArrowLeft className="w-4 h-4 text-blue-400" />
-          <span className="hidden sm:inline">Arcade Hub</span>
-          <span className="sm:hidden">Hub</span>
-        </button>
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-2 px-3 py-2.5 sm:px-5 sm:py-3.5 [@media(max-height:500px)]:py-1.5">
+        <div className="flex flex-col items-start gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              document.exitPointerLock?.();
+              onExit();
+            }}
+            className="pointer-events-auto flex items-center gap-1.5 bg-black border-2 border-white shadow-[3px_3px_0px_0px_#2563eb] px-2.5 py-1.5 text-xs font-extrabold uppercase text-white hover:bg-blue-600 cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4 text-blue-400" />
+            <span>Hub</span>
+          </button>
+
+          {/* Top-Left Live Tactical Radar Minimap */}
+          {phase === 'playing' && (
+            <div className="relative w-20 h-20 sm:w-28 sm:h-28 [@media(max-height:500px)]:w-20 [@media(max-height:500px)]:h-20 bg-black border-2 border-white shadow-[3px_3px_0px_0px_#2563eb] overflow-hidden">
+              <svg viewBox="0 0 100 100" className="w-full h-full">
+                <polygon points="50,50 18,4 82,4" fill="rgba(56,189,248,0.18)" />
+                <circle cx="50" cy="50" r="24" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
+                <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
+                {hud.radarObstacles.map((o, idx) => (
+                  <rect
+                    key={idx}
+                    x={o.rx - o.w / 2}
+                    y={o.ry - o.h / 2}
+                    width={o.w}
+                    height={o.h}
+                    fill="rgba(255,255,255,0.28)"
+                  />
+                ))}
+                {hud.radarEnemies.map((b, idx) => (
+                  <circle key={idx} cx={b.rx} cy={b.ry} r="3.4" fill="#ef4444" stroke="#ffffff" strokeWidth="0.9" />
+                ))}
+                <polygon points="50,43 45,54 50,51 55,54" fill="#ffffff" />
+              </svg>
+              <div className="absolute bottom-0.5 right-1 text-[8px] font-extrabold text-blue-300 tracking-wider">
+                RADAR
+              </div>
+            </div>
+          )}
+        </div>
 
         {phase === 'playing' && (
-          <div className="flex items-center gap-2.5 sm:gap-4 rounded-lg bg-black/85 border border-blue-500/30 px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-bold tabular-nums">
-            <span className="text-blue-400">WAVE {hud.wave}</span>
-            <span className="text-white/20">|</span>
-            <span className="text-white">{hud.enemiesLeft} Hostiles</span>
-            <span className="text-white/20 hidden sm:inline">|</span>
-            <span className="text-blue-300 hidden sm:inline">{hud.score.toLocaleString()} PTS</span>
+          <div className="flex items-center gap-2 sm:gap-3 bg-white text-black border-2 border-black shadow-[4px_4px_0px_0px_#2563eb] px-3 py-1.5 text-xs sm:text-sm font-extrabold uppercase tabular-nums">
+            <span className="text-blue-700">WAVE {hud.wave}</span>
+            <span className="text-black/30">|</span>
+            <span>{hud.enemiesLeft} Hostiles</span>
+            <span className="text-black/30 hidden sm:inline">|</span>
+            <span className="text-blue-700 hidden sm:inline">{hud.score.toLocaleString()} PTS</span>
           </div>
         )}
 
         <div className="pointer-events-auto flex items-center gap-2">
-          <div className="flex items-center gap-1.5 rounded-lg bg-black/85 border border-white/15 px-2.5 py-2 text-xs font-bold text-blue-300 tabular-nums">
+          <div className="flex items-center gap-1.5 bg-black border-2 border-white shadow-[3px_3px_0px_0px_#000000] px-2.5 py-1.5 text-xs font-extrabold text-blue-300 tabular-nums">
             <Coins className="w-3.5 h-3.5 text-white" />
             <span>{coins.toLocaleString()}</span>
           </div>
@@ -1192,10 +1457,10 @@ export function CallOfStrikeFPS({
               onOpenSettings();
             }}
             aria-label="Open Controls & Sensitivity Settings"
-            className="flex items-center gap-1 rounded-lg bg-black/85 border border-white/15 px-2.5 py-2 text-xs font-semibold text-white hover:border-blue-400 cursor-pointer"
+            className="flex items-center gap-1 bg-black border-2 border-white shadow-[3px_3px_0px_0px_#2563eb] px-2.5 py-1.5 text-xs font-extrabold uppercase text-white hover:bg-blue-600 cursor-pointer"
           >
-            <Settings className="w-3.5 h-3.5 text-blue-400" />
-            <span className="hidden sm:inline">Sens & Controls</span>
+            <Settings className="w-3.5 h-3.5 text-blue-300" />
+            <span className="hidden sm:inline">Sens</span>
           </button>
         </div>
       </div>
@@ -1205,12 +1470,16 @@ export function CallOfStrikeFPS({
         <>
           {/* Center Dynamic Reticle + Hitmarker */}
           <div className="pointer-events-none fixed inset-0 z-10 flex items-center justify-center">
-            <div className={`relative flex items-center justify-center transition-all ${hud.ads ? 'scale-75 opacity-95' : 'scale-100 opacity-80'}`}>
-              <div className="w-1 h-1 rounded-full bg-white" />
-              <div className="absolute -top-3 w-0.5 h-2 bg-blue-400" />
-              <div className="absolute -bottom-3 w-0.5 h-2 bg-blue-400" />
-              <div className="absolute -left-3 h-0.5 w-2 bg-blue-400" />
-              <div className="absolute -right-3 h-0.5 w-2 bg-blue-400" />
+            <div
+              className={`relative flex items-center justify-center transition-all ${
+                hud.ads ? 'scale-75 opacity-95' : 'scale-100 opacity-85'
+              }`}
+            >
+              <div className="w-1.5 h-1.5 rounded-full bg-white shadow" />
+              <div className="absolute -top-3.5 w-0.5 h-2.5 bg-blue-400" />
+              <div className="absolute -bottom-3.5 w-0.5 h-2.5 bg-blue-400" />
+              <div className="absolute -left-3.5 h-0.5 w-2.5 bg-blue-400" />
+              <div className="absolute -right-3.5 h-0.5 w-2.5 bg-blue-400" />
               {hitMarker !== 'none' && (
                 <div
                   className={`absolute w-6 h-6 rotate-45 border-2 ${
@@ -1222,26 +1491,26 @@ export function CallOfStrikeFPS({
           </div>
 
           {hud.reloading && (
-            <div className="pointer-events-none fixed top-1/2 left-1/2 -translate-x-1/2 translate-y-8 z-20 rounded-md bg-black/90 border border-blue-400/60 px-3 py-1.5 text-xs font-bold text-blue-300 tabular-nums">
+            <div className="pointer-events-none fixed top-1/2 left-1/2 -translate-x-1/2 translate-y-8 z-20 bg-black border-2 border-blue-400 shadow-[3px_3px_0px_0px_#000000] px-3 py-1 text-xs font-extrabold uppercase text-blue-300 tabular-nums">
               RELOADING {hud.reloadPct}%
             </div>
           )}
 
           {killFeed && (
-            <div className="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-20 rounded-md bg-black/85 border border-blue-500/40 px-3 py-1 font-display text-xs sm:text-sm font-bold text-white whitespace-nowrap">
+            <div className="pointer-events-none fixed top-16 [@media(max-height:500px)]:top-12 left-1/2 -translate-x-1/2 z-20 bg-black border-2 border-white shadow-[3px_3px_0px_0px_#2563eb] px-3 py-1 font-display text-xs sm:text-sm font-bold uppercase text-white whitespace-nowrap">
               {killFeed}
             </div>
           )}
 
           {!pointerLocked && settings.showControlsHints && (
-            <div className="pointer-events-none fixed top-24 left-1/2 -translate-x-1/2 z-10 hidden md:block rounded-md bg-black/80 border border-white/15 px-3 py-1 text-[11px] text-slate-300">
-              Click arena to lock mouse aim · WASD Move · R Reload · Right-Click / V ADS · 1-3 Weapons
+            <div className="pointer-events-none fixed top-24 left-1/2 -translate-x-1/2 z-10 hidden lg:block bg-black border-2 border-white px-3 py-1 text-[11px] font-bold text-slate-200">
+              Click arena to lock aim · WASD Move · R Reload · Right-Click / V ADS · 1-3 Weapons
             </div>
           )}
 
-          {/* Touch Aim Drag Area (Right Side) */}
+          {/* Touch Aim Drag Area (Right Side — works in both portrait & mobile landscape) */}
           <div
-            className="sm:hidden fixed inset-y-20 right-0 w-1/2 z-10"
+            className="lg:hidden fixed inset-y-16 right-0 w-1/2 z-10"
             onTouchStart={(e) => {
               const t = e.touches[0];
               if (t) touchLookRef.current = {id: t.identifier, lastX: t.clientX, lastY: t.clientY};
@@ -1263,16 +1532,16 @@ export function CallOfStrikeFPS({
           />
 
           {/* Bottom-Left Vital Stats + Mobile Move Controls */}
-          <div className="fixed bottom-4 left-3 sm:left-5 z-20 flex flex-col gap-2">
-            {/* Compact Mobile D-Pad */}
-            <div className="sm:hidden grid grid-cols-3 gap-1 w-32">
+          <div className="fixed bottom-3 sm:bottom-4 [@media(max-height:500px)]:bottom-2 left-3 sm:left-5 z-20 flex flex-col gap-1.5">
+            {/* Compact Mobile D-Pad (stays accessible on portrait AND mobile landscape) */}
+            <div className="lg:hidden grid grid-cols-3 gap-1 w-28 sm:w-32">
               <div />
               <button
                 type="button"
                 onPointerDown={() => (inputRef.current.forward = true)}
                 onPointerUp={() => (inputRef.current.forward = false)}
                 onPointerLeave={() => (inputRef.current.forward = false)}
-                className="h-9 rounded bg-black/85 border border-white/20 text-xs font-bold"
+                className="h-8 sm:h-9 bg-black border-2 border-white text-xs font-extrabold active:bg-blue-600"
               >
                 W
               </button>
@@ -1282,7 +1551,7 @@ export function CallOfStrikeFPS({
                 onPointerDown={() => (inputRef.current.left = true)}
                 onPointerUp={() => (inputRef.current.left = false)}
                 onPointerLeave={() => (inputRef.current.left = false)}
-                className="h-9 rounded bg-black/85 border border-white/20 text-xs font-bold"
+                className="h-8 sm:h-9 bg-black border-2 border-white text-xs font-extrabold active:bg-blue-600"
               >
                 A
               </button>
@@ -1291,7 +1560,7 @@ export function CallOfStrikeFPS({
                 onPointerDown={() => (inputRef.current.back = true)}
                 onPointerUp={() => (inputRef.current.back = false)}
                 onPointerLeave={() => (inputRef.current.back = false)}
-                className="h-9 rounded bg-black/85 border border-white/20 text-xs font-bold"
+                className="h-8 sm:h-9 bg-black border-2 border-white text-xs font-extrabold active:bg-blue-600"
               >
                 S
               </button>
@@ -1300,15 +1569,15 @@ export function CallOfStrikeFPS({
                 onPointerDown={() => (inputRef.current.right = true)}
                 onPointerUp={() => (inputRef.current.right = false)}
                 onPointerLeave={() => (inputRef.current.right = false)}
-                className="h-9 rounded bg-black/85 border border-white/20 text-xs font-bold"
+                className="h-8 sm:h-9 bg-black border-2 border-white text-xs font-extrabold active:bg-blue-600"
               >
                 D
               </button>
             </div>
 
-            <div className="w-44 sm:w-52 rounded-lg bg-black/85 border border-white/15 p-2.5 sm:p-3">
-              <div className="flex items-center justify-between text-xs font-bold tabular-nums">
-                <span className="flex items-center gap-1.5 text-white">
+            <div className="w-40 sm:w-52 bg-black border-2 border-white shadow-[3px_3px_0px_0px_#2563eb] p-2 sm:p-2.5">
+              <div className="flex items-center justify-between text-xs font-extrabold tabular-nums">
+                <span className="flex items-center gap-1 text-white">
                   <Heart className="w-3.5 h-3.5 text-blue-400" />
                   HP {hud.hp}
                 </span>
@@ -1317,22 +1586,22 @@ export function CallOfStrikeFPS({
                   {hud.armor}
                 </span>
               </div>
-              <div className="mt-1.5 h-1.5 w-full bg-white/10 rounded-xs overflow-hidden">
+              <div className="mt-1.5 h-2 w-full bg-white/15 border border-white/40 overflow-hidden">
                 <div className="h-full bg-blue-500" style={{width: `${hud.hp}%`}} />
               </div>
             </div>
           </div>
 
           {/* Bottom-Right Weapon Selector, Ammo Counter & Touch Action Triggers */}
-          <div className="fixed bottom-4 right-3 sm:right-5 z-20 flex flex-col items-end gap-2">
-            <div className="flex items-center gap-1.5 sm:hidden">
+          <div className="fixed bottom-3 sm:bottom-4 [@media(max-height:500px)]:bottom-2 right-3 sm:right-5 z-20 flex flex-col items-end gap-1.5">
+            <div className="flex items-center gap-1.5 lg:hidden">
               <button
                 type="button"
                 onClick={() => (inputRef.current.ads = !inputRef.current.ads)}
-                className={`px-3 py-2 rounded-lg border text-xs font-bold ${
+                className={`px-2.5 py-1.5 border-2 text-xs font-extrabold uppercase ${
                   hud.ads
-                    ? 'bg-blue-600 border-blue-300 text-white'
-                    : 'bg-black/85 border-white/20 text-white'
+                    ? 'bg-blue-600 border-white text-white shadow-[2px_2px_0px_0px_#000000]'
+                    : 'bg-black border-white text-white'
                 }`}
               >
                 ADS
@@ -1340,7 +1609,7 @@ export function CallOfStrikeFPS({
               <button
                 type="button"
                 onClick={() => (inputRef.current.reloadRequested = true)}
-                className="px-3 py-2 rounded-lg bg-black/85 border border-white/20 text-xs font-bold text-white"
+                className="px-2.5 py-1.5 bg-white text-black border-2 border-black text-xs font-extrabold uppercase"
               >
                 RELOAD
               </button>
@@ -1349,7 +1618,7 @@ export function CallOfStrikeFPS({
                 onPointerDown={() => (inputRef.current.fire = true)}
                 onPointerUp={() => (inputRef.current.fire = false)}
                 onPointerLeave={() => (inputRef.current.fire = false)}
-                className="px-4 py-2 rounded-lg bg-blue-600 text-xs font-bold text-white"
+                className="px-3.5 py-1.5 bg-blue-600 border-2 border-white shadow-[3px_3px_0px_0px_#000000] text-xs font-extrabold uppercase text-white"
               >
                 FIRE
               </button>
@@ -1363,10 +1632,10 @@ export function CallOfStrikeFPS({
                   onClick={() => {
                     inputRef.current.switchWeapon = w.id;
                   }}
-                  className={`rounded-md px-2 py-1 text-[10px] font-bold border cursor-pointer ${
+                  className={`px-2 py-1 text-[10px] font-extrabold uppercase border-2 cursor-pointer ${
                     activeWeapon === w.id
-                      ? 'bg-blue-600 border-blue-300 text-white'
-                      : 'bg-black/85 border-white/15 text-slate-300'
+                      ? 'bg-white text-black border-black shadow-[2px_2px_0px_0px_#2563eb]'
+                      : 'bg-black border-white/70 text-slate-200'
                   }`}
                 >
                   [{idx + 1}] {w.name.split('-')[0]}
@@ -1374,41 +1643,41 @@ export function CallOfStrikeFPS({
               ))}
             </div>
 
-            <div className="rounded-lg bg-black/85 border border-white/15 px-3.5 py-2.5 text-right tabular-nums">
-              <div className="text-[11px] font-semibold text-blue-400">
+            <div className="bg-white text-black border-2 border-black shadow-[4px_4px_0px_0px_#2563eb] px-3 py-1.5 text-right tabular-nums">
+              <div className="text-[10px] font-extrabold uppercase text-blue-700">
                 {activeWeaponDef.name} (MK {weaponLevel + 1})
               </div>
-              <div className="font-display text-xl sm:text-2xl font-bold text-white leading-tight">
-                {hud.ammo} <span className="text-xs text-slate-400">/ {hud.reserve}</span>
+              <div className="font-display text-lg sm:text-2xl font-bold text-black leading-tight">
+                {hud.ammo} <span className="text-xs text-slate-600">/ {hud.reserve}</span>
               </div>
             </div>
           </div>
         </>
       )}
 
-      {/* Loadout & Deployment Briefing Menu */}
+      {/* Operator Lobby + COD Gunsmith Loadout Strip */}
       {phase === 'menu' && (
-        <div className="pointer-events-auto fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[94vw] max-w-3xl rounded-xl bg-[#070a12]/95 border border-white/15 p-4 sm:p-5 shadow-2xl">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/10">
+        <div className="pointer-events-auto fixed bottom-2.5 sm:bottom-5 left-1/2 -translate-x-1/2 z-20 w-[95vw] max-w-4xl max-h-[82vh] overflow-y-auto bg-black/95 border-2 border-white shadow-[6px_6px_0px_0px_#2563eb] p-3 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2.5 border-b-2 border-white/20">
             <div>
-              <div className="text-[11px] font-semibold text-blue-400">
-                ACT IV · OFFLINE TACTICAL 3D FPS
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-blue-400">
+                OUTPOST BASE 9 · OFFLINE 3D TACTICAL FPS
               </div>
-              <h2 className="font-display text-xl font-bold text-white">
-                Strike Protocol: Blackout
+              <h2 className="font-display text-lg sm:text-2xl font-bold uppercase text-white">
+                Strike Protocol: Outpost
               </h2>
-              <p className="text-xs text-slate-300">
-                WASD Move · Mouse Aim · Left Click Fire · Right Click ADS · R Reload · Best{' '}
+              <p className="text-[11px] font-semibold text-slate-300 [@media(max-height:500px)]:hidden">
+                WASD Move · Mouse/Touch Aim · Left/Button Fire · Right-Click/V ADS · R Reload · Best{' '}
                 {bestScore.toLocaleString()}
               </p>
             </div>
             <button
               type="button"
               onClick={() => startTriggerRef.current?.()}
-              className="flex items-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-500 px-5 py-2.5 font-display text-sm font-bold text-white cursor-pointer"
+              className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 border-2 border-white shadow-[4px_4px_0px_0px_#000000] px-5 py-2.5 font-display text-sm font-bold uppercase text-white active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer"
             >
               <Play className="w-4 h-4 fill-white" />
-              Deploy to Sector
+              START MATCH
             </button>
           </div>
 
@@ -1416,23 +1685,51 @@ export function CallOfStrikeFPS({
             {WEAPON_DEFINITIONS.map((w) => {
               const active = activeWeapon === w.id;
               const lvl = weaponUpgrades[w.id] || 0;
+              const bars = getWeaponBars(w, lvl);
               return (
                 <button
                   key={w.id}
                   type="button"
                   onClick={() => setActiveWeapon(w.id)}
-                  className={`rounded-lg p-3 text-left border transition-colors cursor-pointer ${
+                  className={`p-2.5 sm:p-3 text-left border-2 transition-colors cursor-pointer ${
                     active
-                      ? 'bg-blue-950/60 border-blue-400'
-                      : 'bg-black/60 border-white/10 hover:border-white/30'
+                      ? 'bg-white text-black border-black shadow-[4px_4px_0px_0px_#2563eb]'
+                      : 'bg-[#0b1120] text-white border-white/70 hover:border-blue-400 shadow-[3px_3px_0px_0px_#000000]'
                   }`}
                 >
-                  <div className="flex items-center justify-between text-[11px] font-semibold">
-                    <span className="text-blue-400">{w.role}</span>
-                    <span className="text-white/70">MK {lvl + 1}</span>
+                  <div className="flex items-center justify-between text-[10px] font-extrabold uppercase">
+                    <span className={active ? 'text-blue-700' : 'text-blue-400'}>{w.role}</span>
+                    <span>MK {lvl + 1}</span>
                   </div>
-                  <div className="mt-1 font-display text-sm font-bold text-white">{w.name}</div>
-                  <div className="mt-1 text-[11px] text-slate-400">{w.description}</div>
+                  <div className="mt-0.5 font-display text-sm font-bold uppercase">{w.name}</div>
+
+                  {/* Gunsmith 4-Stat Comparison Bars */}
+                  <div className="mt-2 grid grid-cols-2 gap-x-2.5 gap-y-1 text-[10px] [@media(max-height:500px)]:hidden">
+                    {[
+                      {label: 'DMG', val: bars.damage},
+                      {label: 'RATE', val: bars.fireRate},
+                      {label: 'ACC', val: bars.accuracy},
+                      {label: 'MOB', val: bars.mobility},
+                    ].map((s) => (
+                      <div key={s.label}>
+                        <div
+                          className={`flex justify-between font-bold tabular-nums ${
+                            active ? 'text-slate-700' : 'text-slate-300'
+                          }`}
+                        >
+                          <span>{s.label}</span>
+                          <span>{s.val}</span>
+                        </div>
+                        <div
+                          className={`mt-0.5 h-1.5 w-full overflow-hidden ${
+                            active ? 'bg-black/15' : 'bg-white/15'
+                          }`}
+                        >
+                          <div className="h-full bg-blue-600" style={{width: `${s.val}%`}} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </button>
               );
             })}
@@ -1442,28 +1739,30 @@ export function CallOfStrikeFPS({
 
       {/* Game Over Screen */}
       {phase === 'gameover' && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/80 p-4">
-          <div className="w-full max-w-md rounded-xl bg-[#070a12] border border-white/15 p-6 shadow-2xl">
-            <div className="flex items-center gap-2 text-blue-400 text-xs font-semibold">
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/85 p-3 sm:p-4">
+          <div className="w-full max-w-md max-h-[92vh] overflow-y-auto bg-[#070a12] border-2 border-white shadow-[6px_6px_0px_0px_#2563eb] p-5 sm:p-6">
+            <div className="flex items-center gap-2 text-blue-400 text-xs font-extrabold uppercase">
               <Target className="w-4 h-4" />
               OPERATION ENDED
             </div>
-            <h2 className="mt-1 font-display text-2xl font-bold text-white">Squad Extraction</h2>
-            <div className="mt-4 grid grid-cols-3 gap-3 border-y border-white/10 py-4">
+            <h2 className="mt-1 font-display text-2xl font-bold uppercase text-white">
+              Squad Extraction
+            </h2>
+            <div className="mt-4 grid grid-cols-3 gap-3 border-y-2 border-white/20 py-4">
               <div>
-                <div className="text-xs text-slate-400">Score</div>
+                <div className="text-[11px] font-bold uppercase text-slate-400">Score</div>
                 <div className="font-display text-xl font-bold text-white tabular-nums">
                   {hud.score.toLocaleString()}
                 </div>
               </div>
               <div>
-                <div className="text-xs text-slate-400">Eliminations</div>
+                <div className="text-[11px] font-bold uppercase text-slate-400">Eliminations</div>
                 <div className="font-display text-xl font-bold text-blue-400 tabular-nums">
                   {hud.elims}
                 </div>
               </div>
               <div>
-                <div className="text-xs text-slate-400">Coins</div>
+                <div className="text-[11px] font-bold uppercase text-slate-400">Coins</div>
                 <div className="font-display text-xl font-bold text-white tabular-nums">
                   +{hud.runCoins}
                 </div>
@@ -1473,7 +1772,7 @@ export function CallOfStrikeFPS({
               <button
                 type="button"
                 onClick={() => startTriggerRef.current?.()}
-                className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-500 py-2.5 font-display text-sm font-bold text-white cursor-pointer"
+                className="flex-1 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 border-2 border-white shadow-[3px_3px_0px_0px_#000000] py-2.5 font-display text-sm font-bold uppercase text-white cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
                 Redeploy
@@ -1481,7 +1780,7 @@ export function CallOfStrikeFPS({
               <button
                 type="button"
                 onClick={() => setPhase('menu')}
-                className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 py-2.5 text-sm font-semibold text-white cursor-pointer"
+                className="flex-1 flex items-center justify-center gap-2 bg-white text-black hover:bg-blue-50 border-2 border-black shadow-[3px_3px_0px_0px_#2563eb] py-2.5 text-sm font-extrabold uppercase cursor-pointer"
               >
                 <Crosshair className="w-4 h-4" />
                 Loadout

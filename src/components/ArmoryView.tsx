@@ -4,8 +4,10 @@ import {
   Check,
   Coins,
   Crosshair,
+  Flame,
   Lock,
   Play,
+  RotateCw,
   Shield,
   Sparkles,
   UserCheck,
@@ -16,9 +18,12 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {
   createGltfCarInstance,
   createGltfRunnerInstance,
+  preloadOfflineModels,
   type GltfCarInstance,
   type GltfRunnerInstance,
 } from '../game/gltfAssets';
+import {buildHoverboardMesh} from '../game/models';
+import {buildShowroomStage} from '../game/scenery';
 import {
   CAR_STYLES,
   CHARACTER_SKINS,
@@ -31,6 +36,7 @@ import {
   getUpgradeCost,
 } from '../game/skins';
 import type {PlayerProgress, PowerUpType, WeaponId} from '../game/types';
+import {buildWeaponViewModel} from '../game/weapons3d';
 
 type ArmoryTab = 'runners' | 'cars' | 'weapons' | 'boards';
 
@@ -47,6 +53,15 @@ interface ArmoryViewProps {
   onExit: () => void;
 }
 
+interface FireParticle {
+  mesh: THREE.Mesh;
+  vx: number;
+  vy: number;
+  vz: number;
+  life: number;
+  maxLife: number;
+}
+
 export function ArmoryView({
   progress,
   onSelectOrBuySkin,
@@ -59,84 +74,160 @@ export function ArmoryView({
   onLaunchRunner,
   onExit,
 }: ArmoryViewProps) {
-  const [tab, setTab] = useState<ArmoryTab>('runners');
+  const [tab, setTab] = useState<ArmoryTab>('cars');
+  const [previewSkinId, setPreviewSkinId] = useState<string>(progress.selectedSkinId);
+  const [previewCarId, setPreviewCarId] = useState<string>(progress.selectedCarId);
+  const [previewWeaponId, setPreviewWeaponId] = useState<WeaponId>(progress.selectedWeaponId);
+  const [previewBoardId, setPreviewBoardId] = useState<string>(progress.selectedBoardId);
+  const [testNitro, setTestNitro] = useState<boolean>(true);
+
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{active: boolean; lastX: number}>({active: false, lastX: 0});
+  const manualYawRef = useRef<number>(0.55);
+  const testNitroRef = useRef<boolean>(true);
 
-  const activeSkin =
-    CHARACTER_SKINS.find((s) => s.id === progress.selectedSkinId) || CHARACTER_SKINS[0];
-  const activeCar = CAR_STYLES.find((c) => c.id === progress.selectedCarId) || CAR_STYLES[0];
-  const activeWeapon =
-    WEAPON_DEFINITIONS.find((w) => w.id === progress.selectedWeaponId) || WEAPON_DEFINITIONS[0];
+  useEffect(() => {
+    testNitroRef.current = testNitro;
+  }, [testNitro]);
 
-  // Live 3D Turntable Viewport showing selected Runner or Supercar
+  const previewSkin =
+    CHARACTER_SKINS.find((s) => s.id === previewSkinId) || CHARACTER_SKINS[0];
+  const previewCar = CAR_STYLES.find((c) => c.id === previewCarId) || CAR_STYLES[0];
+  const previewWeapon =
+    WEAPON_DEFINITIONS.find((w) => w.id === previewWeaponId) || WEAPON_DEFINITIONS[0];
+  const previewBoard =
+    HOVERBOARD_STYLES.find((b) => b.id === previewBoardId) || HOVERBOARD_STYLES[0];
+
+  // Live Bright Coastal 3D Showroom Turntable supporting Runners, Supercars, Tank, FPS Weapons & Hoverboards
   useEffect(() => {
     const container = stageRef.current;
     if (!container) return;
 
+    preloadOfflineModels();
+
+    const isSoftwareGl = (() => {
+      const c = document.createElement('canvas');
+      const gl = c.getContext('webgl2') || c.getContext('webgl');
+      if (!gl) return true;
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      const gpu = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+    })();
+
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x060a14);
+    scene.background = new THREE.Color(0xbae6fd);
 
     const camera = new THREE.PerspectiveCamera(
       42,
       Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight),
       0.1,
-      80,
+      200,
     );
-    camera.position.set(0, tab === 'cars' ? 2.1 : 1.7, tab === 'cars' ? 5.6 : 4.2);
-    camera.lookAt(0, tab === 'cars' ? 0.65 : 0.95, 0);
 
-    const renderer = new THREE.WebGLRenderer({antialias: true, powerPreference: 'high-performance'});
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    if (tab === 'cars') {
+      camera.position.set(2.4, 1.85, 5.4);
+      camera.lookAt(0, 0.72, 0);
+    } else if (tab === 'weapons') {
+      camera.position.set(0.8, 1.45, 3.1);
+      camera.lookAt(0, 1.0, 0);
+    } else if (tab === 'boards') {
+      camera.position.set(0.9, 1.55, 3.6);
+      camera.lookAt(0, 0.85, 0);
+    } else {
+      camera.position.set(0.6, 1.65, 3.9);
+      camera.lookAt(0, 0.98, 0);
+    }
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: !isSoftwareGl,
+      powerPreference: 'high-performance',
+    });
+    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.75));
     renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
     container.appendChild(renderer.domElement);
 
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envTex;
 
-    const hemi = new THREE.HemisphereLight(0x60a5fa, 0x090f1d, 1.4);
-    scene.add(hemi);
-    const key = new THREE.DirectionalLight(0xffffff, 2.2);
-    key.position.set(4, 7, 5);
-    scene.add(key);
+    const disposables: Array<{dispose: () => void}> = [];
+    const track = <T extends {dispose: () => void}>(item: T): T => {
+      disposables.push(item);
+      return item;
+    };
 
-    // Pedestal Turntable
-    const plinth = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.3, 2.55, 0.22, 32),
-      new THREE.MeshStandardMaterial({color: 0x0f172a, metalness: 0.7, roughness: 0.25}),
-    );
-    plinth.position.y = -0.11;
-    scene.add(plinth);
+    buildShowroomStage(scene, track);
 
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(2.15, 2.26, 40),
-      new THREE.MeshBasicMaterial({color: 0x38bdf8, side: THREE.DoubleSide}),
-    );
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.01;
-    scene.add(ring);
+    scene.add(new THREE.HemisphereLight(0xf0f9ff, 0x94a3b8, 1.35));
+    const keyLight = new THREE.DirectionalLight(0xfffbeb, 2.35);
+    keyLight.position.set(8, 12, 10);
+    scene.add(keyLight);
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.05);
+    rimLight.position.set(-8, 6, -6);
+    scene.add(rimLight);
 
     const turntable = new THREE.Group();
+    turntable.position.y = 0.08;
+    turntable.rotation.y = manualYawRef.current;
     scene.add(turntable);
+
+    // Fire Nitro Particles inside Car Showcase
+    const fireParticles: FireParticle[] = [];
+    if (tab === 'cars') {
+      const pGeo = track(new THREE.BoxGeometry(0.14, 0.14, 0.24));
+      const colors = [0xff4500, 0xf97316, 0xfacc15, 0xffffff];
+      for (let i = 0; i < 18; i++) {
+        const pMat = track(
+          new THREE.MeshBasicMaterial({
+            color: colors[i % colors.length],
+            transparent: true,
+            opacity: 0.9,
+          }),
+        );
+        const mesh = new THREE.Mesh(pGeo, pMat);
+        mesh.visible = false;
+        turntable.add(mesh);
+        fireParticles.push({mesh, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 0.45});
+      }
+    }
 
     let disposed = false;
     let runnerInst: GltfRunnerInstance | null = null;
     let carInst: GltfCarInstance | null = null;
+    let hoverBoardGroup: THREE.Group | null = null;
+    let weaponGroup: THREE.Group | null = null;
 
     if (tab === 'cars') {
-      createGltfCarInstance(activeCar)
+      createGltfCarInstance(previewCar)
         .then((inst) => {
           if (disposed) {
             inst.dispose();
             return;
           }
           carInst = inst;
+          inst.nitroFlames.visible = testNitroRef.current;
           turntable.add(inst.root);
         })
         .catch(() => {});
+    } else if (tab === 'weapons') {
+      const wRig = buildWeaponViewModel(previewWeapon.id, track, false);
+      wRig.root.scale.setScalar(3.4);
+      wRig.root.position.y = 1.05;
+      weaponGroup = wRig.root;
+      turntable.add(wRig.root);
+    } else if (tab === 'boards') {
+      const hb = buildHoverboardMesh(previewBoard, track);
+      hb.scale.setScalar(1.48);
+      hb.position.y = 0.85;
+      hb.rotation.x = 0.22;
+      hoverBoardGroup = hb;
+      turntable.add(hb);
     } else {
-      createGltfRunnerInstance(activeSkin)
+      createGltfRunnerInstance(previewSkin)
         .then((inst) => {
           if (disposed) {
             inst.dispose();
@@ -158,25 +249,109 @@ export function ArmoryView({
 
     let rafId = 0;
     let last = performance.now();
-    const loop = (now: number) => {
+    let emitAccumulator = 0;
+    let nextPIdx = 0;
+
+    const loop = () => {
       if (disposed) return;
-      rafId = requestAnimationFrame(loop);
+      const now = performance.now();
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
-      turntable.rotation.y += dt * 0.55;
+
+      if (!dragRef.current.active) {
+        manualYawRef.current += dt * 0.48;
+      }
+      turntable.rotation.y = manualYawRef.current;
+
       if (runnerInst) {
         runnerInst.updatePose('idle', dt, now / 1000, 0, 0);
       }
+
+      if (hoverBoardGroup) {
+        hoverBoardGroup.position.y = 0.85 + Math.sin(now * 0.004) * 0.08;
+      }
+      if (weaponGroup) {
+        weaponGroup.position.y = 1.05 + Math.sin(now * 0.003) * 0.04;
+      }
+
+      if (carInst) {
+        const flamesOn = testNitroRef.current;
+        carInst.nitroFlames.visible = flamesOn;
+        if (flamesOn) {
+          carInst.nitroFlames.scale.z = 0.92 + Math.sin(now * 0.045) * 0.34;
+          emitAccumulator += dt;
+          if (emitAccumulator >= 0.03) {
+            emitAccumulator = 0;
+            const p = fireParticles[nextPIdx % fireParticles.length];
+            nextPIdx++;
+            if (p) {
+              const sideX = nextPIdx % 2 === 0 ? -0.46 : 0.46;
+              p.mesh.visible = true;
+              p.mesh.position.set(
+                sideX + (Math.random() - 0.5) * 0.14,
+                0.45 + (Math.random() - 0.5) * 0.12,
+                2.25,
+              );
+              p.mesh.scale.setScalar(1.0);
+              p.vx = (Math.random() - 0.5) * 0.9;
+              p.vy = 0.45 + Math.random() * 0.9;
+              p.vz = 4.5 + Math.random() * 2.5;
+              p.life = 0;
+              p.maxLife = 0.38;
+            }
+          }
+        }
+        for (const p of fireParticles) {
+          if (!p.mesh.visible) continue;
+          p.life += dt;
+          if (p.life >= p.maxLife) {
+            p.mesh.visible = false;
+          } else {
+            p.mesh.position.x += p.vx * dt;
+            p.mesh.position.y += p.vy * dt;
+            p.mesh.position.z += p.vz * dt;
+            const s = Math.max(0.08, 1 - p.life / p.maxLife);
+            p.mesh.scale.setScalar(s);
+          }
+        }
+      }
+
       renderer.render(scene, camera);
+
+      if (isSoftwareGl) {
+        const gl = renderer.getContext() as WebGL2RenderingContext;
+        if (typeof gl.fenceSync === 'function') {
+          const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+          gl.flush();
+          const poll = () => {
+            if (disposed) return;
+            const st = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+            if (st === gl.UNSIGNALED) rafId = window.setTimeout(poll, 5);
+            else {
+              if (sync) gl.deleteSync(sync);
+              rafId = window.setTimeout(loop, 80);
+            }
+          };
+          rafId = window.setTimeout(poll, 5);
+        } else {
+          rafId = window.setTimeout(loop, 80);
+        }
+      } else {
+        rafId = requestAnimationFrame(loop);
+      }
     };
-    rafId = requestAnimationFrame(loop);
+
+    if (isSoftwareGl) rafId = window.setTimeout(loop, 0);
+    else rafId = requestAnimationFrame(loop);
 
     return () => {
       disposed = true;
       cancelAnimationFrame(rafId);
+      clearTimeout(rafId);
       window.removeEventListener('resize', handleResize);
       runnerInst?.dispose();
       carInst?.dispose();
+      disposables.forEach((d) => d.dispose());
       envTex.dispose();
       pmrem.dispose();
       renderer.dispose();
@@ -184,83 +359,219 @@ export function ArmoryView({
         container.removeChild(renderer.domElement);
       }
     };
-  }, [tab, activeSkin, activeCar]);
+  }, [tab, previewSkin, previewCar, previewWeapon, previewBoard]);
+
+  // Showcase Status Helpers
+  const isSkinOwned = progress.unlockedSkins.includes(previewSkin.id);
+  const isSkinEquipped = progress.selectedSkinId === previewSkin.id;
+  const isCarOwned = progress.unlockedCars.includes(previewCar.id);
+  const isCarEquipped = progress.selectedCarId === previewCar.id;
+  const isBoardOwned = progress.unlockedBoards.includes(previewBoard.id);
+  const isBoardEquipped = progress.selectedBoardId === previewBoard.id;
+  const isWeaponEquipped = progress.selectedWeaponId === previewWeapon.id;
 
   return (
-    <div className="w-full h-full overflow-y-auto bg-[#060912] text-white">
-      <header className="sticky top-0 z-20 bg-[#060912]/95 border-b border-white/10 px-4 sm:px-8 py-3.5">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+    <div className="w-full h-full flex flex-col overflow-hidden bg-[#060912] text-white">
+      {/* Neo-Brutalist Sticky Header */}
+      <header className="shrink-0 z-20 bg-black border-b-2 border-white px-3 sm:px-6 py-2.5 [@media(max-height:500px)]:py-1.5">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={onExit}
-              className="flex items-center gap-1.5 rounded-lg bg-[#0d1424] hover:bg-blue-950 border border-white/15 px-3 py-2 text-xs font-semibold text-white cursor-pointer"
+              className="flex items-center gap-1.5 bg-white text-black border-2 border-black shadow-[3px_3px_0px_0px_#2563eb] active:translate-x-[2px] active:translate-y-[2px] px-3 py-1.5 text-xs font-extrabold uppercase tracking-wide cursor-pointer"
             >
-              <ArrowLeft className="w-4 h-4" />
-              Arcade Hub
+              <ArrowLeft className="w-4 h-4 text-blue-600" />
+              <span>Hub</span>
             </button>
             <div>
-              <h1 className="font-display text-lg sm:text-xl font-bold text-white">
-                Cobalt Armory & Garage
+              <h1 className="font-display text-base sm:text-xl font-bold uppercase tracking-wide text-white leading-none">
+                Cobalt Armory &amp; Garage
               </h1>
-              <p className="text-[11px] text-slate-400">
-                Customize 3D runners, supercar fleet, hoverboards, and FPS weapons
+              <p className="text-[11px] text-blue-300 hidden sm:block [@media(max-height:500px)]:hidden mt-0.5">
+                Tap any card to preview live in 3D · Drag turntable to inspect
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <div className="flex items-center gap-1.5 rounded-lg bg-[#0d1424] border border-white/15 px-3 py-2 text-xs font-bold text-white tabular-nums">
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 bg-[#0f172a] border-2 border-blue-500 shadow-[3px_3px_0px_0px_#ffffff] px-3 py-1.5 text-xs font-extrabold text-white tabular-nums">
               <Coins className="w-3.5 h-3.5 text-blue-400" />
               <span>{progress.coins.toLocaleString()}</span>
             </div>
             <button
               type="button"
               onClick={onLaunchRunner}
-              className="flex items-center gap-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 px-4 py-2 text-xs font-bold text-white cursor-pointer"
+              className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-500 border-2 border-white shadow-[3px_3px_0px_0px_#ffffff] active:translate-x-[2px] active:translate-y-[2px] px-3.5 py-1.5 text-xs font-extrabold uppercase text-white cursor-pointer"
             >
               <Play className="w-3.5 h-3.5 fill-white" />
-              Deploy Runner
+              <span className="hidden sm:inline">Deploy Runner</span>
+              <span className="sm:hidden">Play</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left: Live 3D Turntable Studio */}
-        <section className="lg:col-span-5 flex flex-col rounded-xl bg-[#0b1120] border border-white/12 overflow-hidden">
-          <div ref={stageRef} className="relative h-72 sm:h-88 w-full bg-[#060a14]" />
-          <div className="p-5 border-t border-white/10">
-            <div className="text-xs font-semibold text-blue-400">
-              {tab === 'cars'
-                ? activeCar.category
-                : tab === 'weapons'
-                  ? activeWeapon.role
-                  : activeSkin.faction}
+      {/* Main Responsive Split Grid (Handles Mobile Portrait, Mobile Landscape side-by-side, and Desktop!) */}
+      <main className="flex-1 min-h-0 max-w-7xl w-full mx-auto px-3 sm:px-6 py-3 sm:py-5 [@media(max-height:500px)]:py-2 grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-5 overflow-y-auto md:overflow-hidden">
+        {/* Left: Live 3D Bright Coastal Showroom Viewport */}
+        <section className="md:col-span-5 flex flex-col bg-black border-2 border-white shadow-[5px_5px_0px_0px_#2563eb] overflow-hidden shrink-0 md:h-full">
+          <div
+            ref={stageRef}
+            onPointerDown={(e) => {
+              dragRef.current = {active: true, lastX: e.clientX};
+            }}
+            onPointerMove={(e) => {
+              if (!dragRef.current.active) return;
+              const dx = e.clientX - dragRef.current.lastX;
+              dragRef.current.lastX = e.clientX;
+              manualYawRef.current += dx * 0.012;
+            }}
+            onPointerUp={() => {
+              dragRef.current.active = false;
+            }}
+            onPointerLeave={() => {
+              dragRef.current.active = false;
+            }}
+            className="relative h-56 sm:h-72 md:flex-1 md:min-h-[220px] [@media(max-height:500px)]:h-40 w-full bg-[#bae6fd] cursor-grab active:cursor-grabbing"
+          >
+            {/* Overlay Controls on Showroom */}
+            <div className="pointer-events-none absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
+              <div className="bg-black border-2 border-white px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white flex items-center gap-1.5">
+                <RotateCw className="w-3 h-3 text-blue-400" />
+                Drag 360° Preview
+              </div>
+
+              {tab === 'cars' && (
+                <button
+                  type="button"
+                  onClick={() => setTestNitro((prev) => !prev)}
+                  className={`pointer-events-auto flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-extrabold uppercase border-2 cursor-pointer transition-colors ${
+                    testNitro
+                      ? 'bg-orange-500 border-white text-black shadow-[2px_2px_0px_0px_#ffffff]'
+                      : 'bg-black border-white text-white'
+                  }`}
+                >
+                  <Flame className="w-3.5 h-3.5" />
+                  {testNitro ? 'Fire Nitro ON' : 'Test Fire Nitro'}
+                </button>
+              )}
             </div>
-            <h2 className="mt-1 font-display text-2xl font-bold text-white">
+          </div>
+
+          {/* Previewed Item Spec & Unlock / Equip Action Bar */}
+          <div className="p-3 sm:p-4 border-t-2 border-white bg-black flex flex-col gap-2.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[10px] font-extrabold uppercase tracking-wider text-blue-400">
+                  {tab === 'cars'
+                    ? previewCar.category
+                    : tab === 'weapons'
+                      ? previewWeapon.role
+                      : tab === 'boards'
+                        ? 'Hoverboard Deck'
+                        : previewSkin.faction}
+                </div>
+                <h2 className="font-display text-lg sm:text-xl font-bold uppercase text-white truncate">
+                  {tab === 'cars'
+                    ? previewCar.name
+                    : tab === 'weapons'
+                      ? previewWeapon.name
+                      : tab === 'boards'
+                        ? previewBoard.name
+                        : `${previewSkin.name} · ${previewSkin.title}`}
+                </h2>
+              </div>
+
+              {tab === 'runners' && (
+                <button
+                  type="button"
+                  onClick={() => onSelectOrBuySkin(previewSkin.id)}
+                  className={`shrink-0 px-3.5 py-2 text-xs font-extrabold uppercase border-2 cursor-pointer ${
+                    isSkinEquipped
+                      ? 'bg-white text-black border-black'
+                      : 'bg-blue-600 hover:bg-blue-500 text-white border-white shadow-[3px_3px_0px_0px_#ffffff]'
+                  }`}
+                >
+                  {isSkinEquipped
+                    ? 'Equipped'
+                    : isSkinOwned
+                      ? 'Equip'
+                      : `Unlock ${previewSkin.cost}c`}
+                </button>
+              )}
+
+              {tab === 'cars' && (
+                <button
+                  type="button"
+                  onClick={() => onSelectOrBuyCar(previewCar.id)}
+                  className={`shrink-0 px-3.5 py-2 text-xs font-extrabold uppercase border-2 cursor-pointer ${
+                    isCarEquipped
+                      ? 'bg-white text-black border-black'
+                      : 'bg-blue-600 hover:bg-blue-500 text-white border-white shadow-[3px_3px_0px_0px_#ffffff]'
+                  }`}
+                >
+                  {isCarEquipped
+                    ? 'Equipped'
+                    : isCarOwned
+                      ? 'Equip'
+                      : `Unlock ${previewCar.cost}c`}
+                </button>
+              )}
+
+              {tab === 'weapons' && (
+                <button
+                  type="button"
+                  onClick={() => onSelectWeapon(previewWeapon.id)}
+                  className={`shrink-0 px-3.5 py-2 text-xs font-extrabold uppercase border-2 cursor-pointer ${
+                    isWeaponEquipped
+                      ? 'bg-white text-black border-black'
+                      : 'bg-blue-600 hover:bg-blue-500 text-white border-white shadow-[3px_3px_0px_0px_#ffffff]'
+                  }`}
+                >
+                  {isWeaponEquipped ? 'Equipped' : 'Equip Primary'}
+                </button>
+              )}
+
+              {tab === 'boards' && (
+                <button
+                  type="button"
+                  onClick={() => onSelectOrBuyBoard(previewBoard.id)}
+                  className={`shrink-0 px-3.5 py-2 text-xs font-extrabold uppercase border-2 cursor-pointer ${
+                    isBoardEquipped
+                      ? 'bg-white text-black border-black'
+                      : 'bg-blue-600 hover:bg-blue-500 text-white border-white shadow-[3px_3px_0px_0px_#ffffff]'
+                  }`}
+                >
+                  {isBoardEquipped
+                    ? 'Equipped'
+                    : isBoardOwned
+                      ? 'Equip'
+                      : `Unlock ${previewBoard.cost}c`}
+                </button>
+              )}
+            </div>
+
+            <p className="text-[11px] text-slate-300 leading-snug hidden sm:block [@media(max-height:500px)]:hidden">
               {tab === 'cars'
-                ? activeCar.name
+                ? previewCar.modelId === 'tank'
+                  ? 'Heavy 120mm armored battle tank with reactive front ram wedge and twin Fire Nitro turbine thrusters.'
+                  : 'Clearcoat 3D racing machine with real Fire Nitro afterburners ready for Apex Nitro 8 & Cobalt GP.'
                 : tab === 'weapons'
-                  ? activeWeapon.name
-                  : `${activeSkin.name} · ${activeSkin.title}`}
-            </h2>
-            <p className="mt-1.5 text-xs text-slate-400 leading-relaxed">
-              {tab === 'cars'
-                ? 'Equipped for Metro Sprint Car Boost, Apex Nitro 8, and Cobalt GP.'
-                : tab === 'weapons'
-                  ? activeWeapon.description
-                  : 'Rigged skeletal 3D character ready for parkour leaps, 360 rolls, and hoverboard glides.'}
+                  ? previewWeapon.description
+                  : tab === 'boards'
+                    ? 'Custom 3D hoverboard deck ready for emergency shield saves and aerial rail grinds.'
+                    : 'Skeletal-rigged 3D runner built for hurdles, 360° parkour somersaults, and highway takeovers.'}
             </p>
           </div>
         </section>
 
-        {/* Right: Category Tabs & Loadout Grid */}
-        <section className="lg:col-span-7 flex flex-col gap-5">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 rounded-xl bg-[#0b1120] border border-white/12 p-1.5">
+        {/* Right: Category Tabs & Neo-Brutalist Loadout Grid */}
+        <section className="md:col-span-7 flex flex-col gap-3 min-h-0 md:h-full">
+          <div className="shrink-0 grid grid-cols-2 sm:grid-cols-4 gap-2 bg-black border-2 border-white p-1.5 shadow-[4px_4px_0px_0px_#2563eb]">
             {[
               {id: 'runners', label: '3D Runners', icon: UserCheck},
-              {id: 'cars', label: 'Supercars', icon: Car},
+              {id: 'cars', label: 'Cars & Tank', icon: Car},
               {id: 'weapons', label: 'FPS Rifles', icon: Crosshair},
               {id: 'boards', label: 'Boards & Tech', icon: Shield},
             ].map((item) => {
@@ -271,271 +582,388 @@ export function ArmoryView({
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id as ArmoryTab)}
-                  className={`flex items-center justify-center gap-1.5 rounded-lg py-2.5 px-2 text-xs font-bold transition-colors cursor-pointer ${
+                  className={`flex items-center justify-center gap-1.5 py-2 px-2 text-xs font-extrabold uppercase border-2 transition-transform cursor-pointer ${
                     active
-                      ? 'bg-blue-600 text-white'
-                      : 'text-slate-300 hover:text-white hover:bg-white/5'
+                      ? 'bg-blue-600 text-white border-white shadow-[2px_2px_0px_0px_#ffffff]'
+                      : 'bg-[#0f172a] text-slate-200 border-transparent hover:border-blue-400'
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{item.label}</span>
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{item.label}</span>
                 </button>
               );
             })}
           </div>
 
-          {tab === 'runners' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {CHARACTER_SKINS.map((skin) => {
-                const unlocked = progress.unlockedSkins.includes(skin.id);
-                const selected = progress.selectedSkinId === skin.id;
-                const canBuy = progress.coins >= skin.cost;
-                return (
-                  <button
-                    key={skin.id}
-                    type="button"
-                    onClick={() => onSelectOrBuySkin(skin.id)}
-                    className={`rounded-xl p-4 text-left border transition-colors cursor-pointer ${
-                      selected
-                        ? 'bg-blue-600/18 border-blue-400'
-                        : 'bg-[#0b1120] border-white/12 hover:border-white/30'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold text-blue-400">
-                        {skin.faction}
-                      </span>
-                      <div className="flex items-center gap-1">
-                        <span
-                          className="w-3 h-3 rounded-xs border border-white/30"
-                          style={{backgroundColor: skin.primaryColor}}
-                        />
-                        <span
-                          className="w-3 h-3 rounded-xs border border-white/30"
-                          style={{backgroundColor: skin.accentColor}}
-                        />
-                      </div>
-                    </div>
-                    <div className="mt-1 font-display text-lg font-bold text-white">
-                      {skin.name}
-                    </div>
-                    <div className="text-xs text-slate-400">{skin.title}</div>
-                    <div className="mt-3 text-xs font-bold">
-                      {selected ? (
-                        <span className="inline-flex items-center gap-1 text-blue-400">
-                          <Check className="w-3.5 h-3.5" /> Equipped
-                        </span>
-                      ) : unlocked ? (
-                        <span className="text-white">Select Runner</span>
-                      ) : (
-                        <span
-                          className={`inline-flex items-center gap-1 tabular-nums ${
-                            canBuy ? 'text-sky-300' : 'text-slate-500'
-                          }`}
-                        >
-                          <Lock className="w-3 h-3" /> Unlock · {skin.cost} Coins
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {tab === 'cars' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {CAR_STYLES.map((car) => {
-                const unlocked = progress.unlockedCars.includes(car.id);
-                const selected = progress.selectedCarId === car.id;
-                const canBuy = progress.coins >= car.cost;
-                return (
-                  <button
-                    key={car.id}
-                    type="button"
-                    onClick={() => onSelectOrBuyCar(car.id)}
-                    className={`rounded-xl p-4 text-left border transition-colors cursor-pointer ${
-                      selected
-                        ? 'bg-blue-600/18 border-blue-400'
-                        : 'bg-[#0b1120] border-white/12 hover:border-white/30'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold text-blue-400">
-                        {car.category}
-                      </span>
-                      <span
-                        className="w-4 h-4 rounded-xs border border-white/30"
-                        style={{backgroundColor: car.bodyColor}}
-                      />
-                    </div>
-                    <div className="mt-1 font-display text-lg font-bold text-white">
-                      {car.name}
-                    </div>
-                    <div className="mt-3 text-xs font-bold">
-                      {selected ? (
-                        <span className="inline-flex items-center gap-1 text-blue-400">
-                          <Check className="w-3.5 h-3.5" /> Active Vehicle
-                        </span>
-                      ) : unlocked ? (
-                        <span className="text-white">Equip Supercar</span>
-                      ) : (
-                        <span
-                          className={`inline-flex items-center gap-1 tabular-nums ${
-                            canBuy ? 'text-sky-300' : 'text-slate-500'
-                          }`}
-                        >
-                          <Lock className="w-3 h-3" /> Unlock · {car.cost} Coins
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {tab === 'weapons' && (
-            <div className="space-y-3">
-              {WEAPON_DEFINITIONS.map((weapon) => {
-                const lvl = progress.weaponUpgrades[weapon.id] || 0;
-                const upgradeCost = getUpgradeCost(lvl);
-                const selected = progress.selectedWeaponId === weapon.id;
-                const boostedDamage = Math.round(weapon.damage * (1 + lvl * 0.14));
-                return (
-                  <div
-                    key={weapon.id}
-                    className={`rounded-xl p-4 border transition-colors ${
-                      selected
-                        ? 'bg-blue-600/18 border-blue-400'
-                        : 'bg-[#0b1120] border-white/12'
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <div className="text-[11px] font-semibold text-blue-400">
-                          {weapon.role} · Tier {lvl}/{MAX_UPGRADE_LEVEL}
-                        </div>
-                        <div className="font-display text-lg font-bold text-white">
-                          {weapon.name}
-                        </div>
-                        <p className="mt-1 text-xs text-slate-400">{weapon.description}</p>
-                        <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-slate-300 tabular-nums">
-                          <span>Damage: {boostedDamage}</span>
-                          <span>Mag: {weapon.magSize}</span>
-                          <span>Reload: {weapon.reloadSec}s</span>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-col gap-2 min-w-[140px]">
-                        <button
-                          type="button"
-                          onClick={() => onSelectWeapon(weapon.id)}
-                          className={`rounded-lg py-2 px-3 text-xs font-bold cursor-pointer ${
-                            selected
-                              ? 'bg-white text-black'
-                              : 'bg-blue-600 hover:bg-blue-500 text-white'
-                          }`}
-                        >
-                          {selected ? 'Primary Equipped' : 'Equip Primary'}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={lvl >= MAX_UPGRADE_LEVEL || progress.coins < upgradeCost}
-                          onClick={() => onUpgradeWeapon(weapon.id)}
-                          className="rounded-lg bg-black border border-white/15 hover:border-blue-400 disabled:opacity-45 py-1.5 px-3 text-[11px] font-bold text-white cursor-pointer disabled:cursor-not-allowed tabular-nums"
-                        >
-                          {lvl >= MAX_UPGRADE_LEVEL
-                            ? 'Max Barrel'
-                            : `Upgrade · ${upgradeCost}c`}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {tab === 'boards' && (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#0b1120] border border-white/12 p-4">
-                <div>
-                  <div className="text-xs font-semibold text-blue-400">
-                    Hoverboard Stockpile: {progress.hoverboards}
-                  </div>
-                  <div className="font-display text-base font-bold text-white">
-                    Emergency Collision Shield
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  disabled={progress.coins < HOVERBOARD_PACK_COST}
-                  onClick={onBuyHoverboardPack}
-                  className="rounded-lg bg-blue-600 hover:bg-blue-500 disabled:bg-slate-800 disabled:text-slate-500 px-4 py-2 text-xs font-bold text-white cursor-pointer disabled:cursor-not-allowed tabular-nums"
-                >
-                  Buy +1 Board ({HOVERBOARD_PACK_COST} Coins)
-                </button>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                {HOVERBOARD_STYLES.map((board) => {
-                  const unlocked = progress.unlockedBoards.includes(board.id);
-                  const selected = progress.selectedBoardId === board.id;
-                  return (
-                    <button
-                      key={board.id}
-                      type="button"
-                      onClick={() => onSelectOrBuyBoard(board.id)}
-                      className={`rounded-xl p-3.5 text-left border cursor-pointer ${
-                        selected
-                          ? 'bg-blue-600/18 border-blue-400'
-                          : 'bg-[#0b1120] border-white/12 hover:border-white/30'
-                      }`}
-                    >
-                      <div className="font-display text-sm font-bold text-white">{board.name}</div>
-                      <div className="mt-1 text-xs font-semibold text-blue-300 tabular-nums">
-                        {selected ? 'Equipped' : unlocked ? 'Select' : `${board.cost} Coins`}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="space-y-2">
-                {(Object.keys(POWERUP_METADATA) as PowerUpType[]).map((type) => {
-                  const meta = POWERUP_METADATA[type];
-                  const level = progress.upgrades[type] || 0;
-                  const cost = getUpgradeCost(level);
-                  const duration = getPowerUpDuration(type, level);
+          <div className="flex-1 min-h-0 md:overflow-y-auto pr-0.5 pb-2">
+            {tab === 'runners' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {CHARACTER_SKINS.map((skin) => {
+                  const unlocked = progress.unlockedSkins.includes(skin.id);
+                  const selected = progress.selectedSkinId === skin.id;
+                  const previewing = previewSkin.id === skin.id;
+                  const canBuy = progress.coins >= skin.cost;
                   return (
                     <div
-                      key={type}
-                      className="flex items-center justify-between gap-3 rounded-xl bg-[#0b1120] border border-white/12 px-4 py-3"
+                      key={skin.id}
+                      onClick={() => setPreviewSkinId(skin.id)}
+                      className={`p-3.5 text-left border-2 transition-transform cursor-pointer ${
+                        previewing
+                          ? 'bg-white text-black border-black shadow-[5px_5px_0px_0px_#2563eb]'
+                          : 'bg-[#0b1120] text-white border-white/80 hover:border-blue-400 shadow-[4px_4px_0px_0px_#000000]'
+                      }`}
                     >
-                      <div>
-                        <div className="flex items-center gap-1.5 text-xs font-bold text-white">
-                          <Sparkles className="w-3.5 h-3.5 text-blue-400" />
-                          <span>{meta.label}</span>
-                        </div>
-                        <div className="text-[11px] text-slate-400 tabular-nums">
-                          Lv.{level}/{MAX_UPGRADE_LEVEL} · Duration {duration.toFixed(1)}s
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`text-[10px] font-extrabold uppercase tracking-wider ${
+                            previewing ? 'text-blue-600' : 'text-blue-400'
+                          }`}
+                        >
+                          {skin.faction}
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <span
+                            className="w-3.5 h-3.5 border-2 border-black"
+                            style={{backgroundColor: skin.primaryColor}}
+                          />
+                          <span
+                            className="w-3.5 h-3.5 border-2 border-black"
+                            style={{backgroundColor: skin.accentColor}}
+                          />
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        disabled={level >= MAX_UPGRADE_LEVEL || progress.coins < cost}
-                        onClick={() => onUpgradePowerUp(type)}
-                        className="rounded-lg bg-white text-black hover:bg-slate-200 disabled:bg-slate-800 disabled:text-slate-500 px-3 py-1.5 text-xs font-bold cursor-pointer disabled:cursor-not-allowed tabular-nums"
+                      <div className="mt-1 font-display text-lg font-bold uppercase">
+                        {skin.name}
+                      </div>
+                      <div
+                        className={`text-xs font-medium ${
+                          previewing ? 'text-slate-700' : 'text-slate-300'
+                        }`}
                       >
-                        {level >= MAX_UPGRADE_LEVEL ? 'Maxed' : `Upgrade · ${cost}c`}
-                      </button>
+                        {skin.title}
+                      </div>
+
+                      <div className="mt-3 flex items-center justify-between gap-2">
+                        <span
+                          className={`text-[10px] font-extrabold uppercase ${
+                            previewing ? 'text-blue-600' : 'text-slate-400'
+                          }`}
+                        >
+                          {previewing ? '● Previewing 3D' : 'Tap to Preview'}
+                        </span>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setPreviewSkinId(skin.id);
+                            onSelectOrBuySkin(skin.id);
+                          }}
+                          className={`px-3 py-1.5 text-[11px] font-extrabold uppercase border-2 cursor-pointer ${
+                            selected
+                              ? 'bg-black text-white border-black'
+                              : unlocked
+                                ? 'bg-blue-600 text-white border-black hover:bg-blue-500'
+                                : canBuy
+                                  ? 'bg-blue-600 text-white border-black hover:bg-blue-500'
+                                  : 'bg-slate-800 text-slate-400 border-slate-600'
+                          }`}
+                        >
+                          {selected ? (
+                            <span className="inline-flex items-center gap-1">
+                              <Check className="w-3 h-3" /> Equipped
+                            </span>
+                          ) : unlocked ? (
+                            'Select'
+                          ) : (
+                            <span className="inline-flex items-center gap-1 tabular-nums">
+                              <Lock className="w-3 h-3" /> {skin.cost}c
+                            </span>
+                          )}
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
               </div>
-            </div>
-          )}
+            )}
+
+            {tab === 'cars' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {CAR_STYLES.map((car) => {
+                  const unlocked = progress.unlockedCars.includes(car.id);
+                  const selected = progress.selectedCarId === car.id;
+                  const previewing = previewCar.id === car.id;
+                  const canBuy = progress.coins >= car.cost;
+                  return (
+                    <div
+                      key={car.id}
+                      onClick={() => setPreviewCarId(car.id)}
+                      className={`p-3.5 text-left border-2 transition-transform cursor-pointer ${
+                        previewing
+                          ? 'bg-white text-black border-black shadow-[5px_5px_0px_0px_#2563eb]'
+                          : 'bg-[#0b1120] text-white border-white/80 hover:border-blue-400 shadow-[4px_4px_0px_0px_#000000]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`text-[10px] font-extrabold uppercase tracking-wider ${
+                            previewing ? 'text-blue-600' : 'text-blue-400'
+                          }`}
+                        >
+                          {car.category}
+                        </span>
+                        <span
+                          className="w-4 h-4 border-2 border-black"
+                          style={{backgroundColor: car.bodyColor}}
+                        />
+                      </div>
+                      <div className="mt-1 font-display text-lg font-bold uppercase">
+                        {car.name}
+                      </div>
+                      {car.modelId === 'tank' && (
+                        <div
+                          className={`text-[11px] font-bold ${
+                            previewing ? 'text-blue-700' : 'text-sky-300'
+                          }`}
+                        >
+                          120mm Turret · Heavy Ram Armor
+                        </div>
+                      )}
+
+                      <div className="mt-3 flex items-center justify-between gap-2">
+                        <span
+                          className={`text-[10px] font-extrabold uppercase ${
+                            previewing ? 'text-blue-600' : 'text-slate-400'
+                          }`}
+                        >
+                          {previewing ? '● Previewing 3D' : 'Tap to Preview'}
+                        </span>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setPreviewCarId(car.id);
+                            onSelectOrBuyCar(car.id);
+                          }}
+                          className={`px-3 py-1.5 text-[11px] font-extrabold uppercase border-2 cursor-pointer ${
+                            selected
+                              ? 'bg-black text-white border-black'
+                              : unlocked || canBuy
+                                ? 'bg-blue-600 text-white border-black hover:bg-blue-500'
+                                : 'bg-slate-800 text-slate-400 border-slate-600'
+                          }`}
+                        >
+                          {selected ? (
+                            <span className="inline-flex items-center gap-1">
+                              <Check className="w-3 h-3" /> Active
+                            </span>
+                          ) : unlocked ? (
+                            'Equip'
+                          ) : (
+                            <span className="inline-flex items-center gap-1 tabular-nums">
+                              <Lock className="w-3 h-3" /> {car.cost}c
+                            </span>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {tab === 'weapons' && (
+              <div className="space-y-3">
+                {WEAPON_DEFINITIONS.map((weapon) => {
+                  const lvl = progress.weaponUpgrades[weapon.id] || 0;
+                  const upgradeCost = getUpgradeCost(lvl);
+                  const selected = progress.selectedWeaponId === weapon.id;
+                  const previewing = previewWeapon.id === weapon.id;
+                  const boostedDamage = Math.round(weapon.damage * (1 + lvl * 0.14));
+                  return (
+                    <div
+                      key={weapon.id}
+                      onClick={() => setPreviewWeaponId(weapon.id)}
+                      className={`p-4 border-2 transition-colors cursor-pointer ${
+                        previewing
+                          ? 'bg-white text-black border-black shadow-[5px_5px_0px_0px_#2563eb]'
+                          : 'bg-[#0b1120] text-white border-white/80 hover:border-blue-400 shadow-[4px_4px_0px_0px_#000000]'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <div
+                            className={`text-[10px] font-extrabold uppercase ${
+                              previewing ? 'text-blue-600' : 'text-blue-400'
+                            }`}
+                          >
+                            {weapon.role} · Tier {lvl}/{MAX_UPGRADE_LEVEL}
+                          </div>
+                          <div className="font-display text-lg font-bold uppercase">
+                            {weapon.name}
+                          </div>
+                          <p
+                            className={`mt-1 text-xs ${
+                              previewing ? 'text-slate-700' : 'text-slate-300'
+                            }`}
+                          >
+                            {weapon.description}
+                          </p>
+                          <div className="mt-2 flex flex-wrap gap-3 text-[11px] font-bold tabular-nums">
+                            <span>DMG: {boostedDamage}</span>
+                            <span>MAG: {weapon.magSize}</span>
+                            <span>RELOAD: {weapon.reloadSec}s</span>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col gap-2 min-w-[136px]">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPreviewWeaponId(weapon.id);
+                              onSelectWeapon(weapon.id);
+                            }}
+                            className={`py-2 px-3 text-xs font-extrabold uppercase border-2 cursor-pointer ${
+                              selected
+                                ? 'bg-black text-white border-black'
+                                : 'bg-blue-600 hover:bg-blue-500 text-white border-black shadow-[2px_2px_0px_0px_#000000]'
+                            }`}
+                          >
+                            {selected ? 'Primary Equipped' : 'Equip Primary'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={lvl >= MAX_UPGRADE_LEVEL || progress.coins < upgradeCost}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onUpgradeWeapon(weapon.id);
+                            }}
+                            className="bg-black text-white border-2 border-white hover:border-blue-400 disabled:opacity-45 py-1.5 px-3 text-[11px] font-extrabold uppercase cursor-pointer disabled:cursor-not-allowed tabular-nums"
+                          >
+                            {lvl >= MAX_UPGRADE_LEVEL
+                              ? 'Max Barrel'
+                              : `Upgrade · ${upgradeCost}c`}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {tab === 'boards' && (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-white text-black border-2 border-black shadow-[4px_4px_0px_0px_#2563eb] p-3.5">
+                  <div>
+                    <div className="text-[11px] font-extrabold uppercase text-blue-700">
+                      Hoverboard Stockpile: {progress.hoverboards}
+                    </div>
+                    <div className="font-display text-base font-bold uppercase">
+                      Emergency Collision Shield
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={progress.coins < HOVERBOARD_PACK_COST}
+                    onClick={onBuyHoverboardPack}
+                    className="bg-blue-600 hover:bg-blue-500 disabled:bg-slate-400 text-white border-2 border-black shadow-[3px_3px_0px_0px_#000000] px-4 py-2 text-xs font-extrabold uppercase cursor-pointer disabled:cursor-not-allowed tabular-nums"
+                  >
+                    Buy +1 Board ({HOVERBOARD_PACK_COST}c)
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {HOVERBOARD_STYLES.map((board) => {
+                    const unlocked = progress.unlockedBoards.includes(board.id);
+                    const selected = progress.selectedBoardId === board.id;
+                    const previewing = previewBoard.id === board.id;
+                    return (
+                      <div
+                        key={board.id}
+                        onClick={() => setPreviewBoardId(board.id)}
+                        className={`p-3.5 text-left border-2 cursor-pointer ${
+                          previewing
+                            ? 'bg-white text-black border-black shadow-[5px_5px_0px_0px_#2563eb]'
+                            : 'bg-[#0b1120] text-white border-white/80 hover:border-blue-400 shadow-[4px_4px_0px_0px_#000000]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="font-display text-sm font-bold uppercase">
+                            {board.name}
+                          </div>
+                          <span
+                            className="w-4 h-4 border-2 border-black"
+                            style={{backgroundColor: board.stripeColor}}
+                          />
+                        </div>
+                        <div className="mt-2.5 flex items-center justify-between gap-2">
+                          <span
+                            className={`text-[10px] font-extrabold uppercase ${
+                              previewing ? 'text-blue-600' : 'text-slate-400'
+                            }`}
+                          >
+                            {previewing ? '● Previewing 3D' : 'Tap to Preview'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPreviewBoardId(board.id);
+                              onSelectOrBuyBoard(board.id);
+                            }}
+                            className={`px-2.5 py-1 text-[11px] font-extrabold uppercase border-2 cursor-pointer tabular-nums ${
+                              selected
+                                ? 'bg-black text-white border-black'
+                                : 'bg-blue-600 text-white border-black hover:bg-blue-500'
+                            }`}
+                          >
+                            {selected ? 'Equipped' : unlocked ? 'Equip' : `${board.cost}c`}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="space-y-2">
+                  {(Object.keys(POWERUP_METADATA) as PowerUpType[]).map((type) => {
+                    const meta = POWERUP_METADATA[type];
+                    const level = progress.upgrades[type] || 0;
+                    const cost = getUpgradeCost(level);
+                    const duration = getPowerUpDuration(type, level);
+                    return (
+                      <div
+                        key={type}
+                        className="flex items-center justify-between gap-3 bg-[#0b1120] border-2 border-white/80 shadow-[3px_3px_0px_0px_#000000] px-3.5 py-2.5"
+                      >
+                        <div>
+                          <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase text-white">
+                            <Sparkles className="w-3.5 h-3.5 text-blue-400" />
+                            <span>{meta.label}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-300 tabular-nums">
+                            Lv.{level}/{MAX_UPGRADE_LEVEL} · Duration {duration.toFixed(1)}s
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={level >= MAX_UPGRADE_LEVEL || progress.coins < cost}
+                          onClick={() => onUpgradePowerUp(type)}
+                          className="bg-white text-black border-2 border-black shadow-[2px_2px_0px_0px_#2563eb] hover:bg-blue-50 disabled:bg-slate-700 disabled:text-slate-400 px-3 py-1.5 text-xs font-extrabold uppercase cursor-pointer disabled:cursor-not-allowed tabular-nums"
+                        >
+                          {level >= MAX_UPGRADE_LEVEL ? 'Maxed' : `Upgrade · ${cost}c`}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
         </section>
       </main>
     </div>

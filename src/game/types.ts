@@ -71,7 +71,8 @@ export type CarModelId =
   | 'police'
   | 'sports-sedan'
   | 'suv'
-  | 'race';
+  | 'race'
+  | 'tank';
 
 export interface CarStyle {
   id: string;

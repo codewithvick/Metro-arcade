@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
 import {GLTFLoader, type GLTF} from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import {buildFireNitroPlume, buildTankCar} from './models';
 import type {CarModelId, CarStyle, SkinDefinition} from './types';
 
 export type RunnerModelId = 'robot' | 'soldier' | 'xbot';
@@ -38,7 +39,7 @@ const RUNNER_MODEL_PATHS: Record<RunnerModelId, string> = {
   xbot: '/models/xbot_runner.glb',
 };
 
-const CAR_MODEL_PATHS: Record<CarModelId | TrafficModelId, string> = {
+const CAR_MODEL_PATHS: Record<Exclude<CarModelId, 'tank'> | TrafficModelId, string> = {
   ferrari: '/models/ferrari.glb',
   future: '/models/car_future.gltf',
   police: '/models/car_police.gltf',
@@ -258,25 +259,19 @@ function buildVehicleFromGltf(
   const root = new THREE.Group();
   root.add(carScene);
 
-  const nitroFlames = new THREE.Group();
+  const nitroFlames = withNitro
+    ? buildFireNitroPlume(
+        [
+          [-0.42, 0.36, (size.z * scaleFactor) / 2 + 0.04],
+          [0.42, 0.36, (size.z * scaleFactor) / 2 + 0.04],
+        ],
+        1.25,
+        track,
+      )
+    : new THREE.Group();
+
   if (withNitro) {
     const glowHex = glowColorHex || '#38bdf8';
-    const outerMat = track(new THREE.MeshBasicMaterial({color: glowHex}));
-    const innerMat = track(new THREE.MeshBasicMaterial({color: 0xffffff}));
-    const outerGeo = track(new THREE.ConeGeometry(0.14, 0.95, 10));
-    outerGeo.rotateX(Math.PI / 2);
-    const innerGeo = track(new THREE.ConeGeometry(0.07, 0.62, 8));
-    innerGeo.rotateX(Math.PI / 2);
-
-    const rearZ = (size.z * scaleFactor) / 2 + 0.35;
-    for (const ex of [-0.42, 0.42]) {
-      const f1 = new THREE.Mesh(outerGeo, outerMat);
-      f1.position.set(ex, 0.38, rearZ);
-      nitroFlames.add(f1);
-      const f2 = new THREE.Mesh(innerGeo, innerMat);
-      f2.position.set(ex, 0.38, rearZ - 0.16);
-      nitroFlames.add(f2);
-    }
     root.add(nitroFlames);
 
     const underglow = new THREE.Mesh(
@@ -307,6 +302,21 @@ function buildVehicleFromGltf(
 
 export async function createGltfCarInstance(carStyle: CarStyle): Promise<GltfCarInstance> {
   const modelId: CarModelId = carStyle.modelId || 'ferrari';
+  if (modelId === 'tank') {
+    const disposables: Array<{dispose: () => void}> = [];
+    const rig = buildTankCar(carStyle, (item) => {
+      disposables.push(item);
+      return item;
+    });
+    return {
+      root: rig.root,
+      wheels: rig.wheels,
+      nitroFlames: rig.nitroFlames,
+      dispose: () => {
+        disposables.forEach((d) => d.dispose());
+      },
+    };
+  }
   const gltf = await loadCachedGLTF(CAR_MODEL_PATHS[modelId]);
   return buildVehicleFromGltf(
     gltf,
@@ -353,40 +363,60 @@ export async function createGltfRunnerInstance(
       if (mat instanceof THREE.MeshStandardMaterial) {
         const mName = (mat.name || '').toLowerCase();
         if (modelId === 'robot') {
+          mat.map = null;
           if (mName.includes('main')) {
             mat.color.copy(primaryColor);
-            mat.roughness = skin.roughness;
-            mat.metalness = Math.max(0.45, skin.metalness);
+            mat.emissive.copy(primaryColor);
+            mat.emissiveIntensity = 0.16;
+            mat.roughness = 0.32;
+            mat.metalness = 0.36;
           } else if (mName.includes('grey')) {
             mat.color.copy(secondaryColor);
-            mat.roughness = 0.25;
-            mat.metalness = 0.78;
+            mat.emissive.copy(secondaryColor);
+            mat.emissiveIntensity = 0.1;
+            mat.roughness = 0.32;
+            mat.metalness = 0.42;
           } else {
+            mat.color.setHex(0x1e293b);
             mat.emissive.copy(emissiveColor);
-            mat.emissiveIntensity = 0.65;
+            mat.emissiveIntensity = 0.6;
+            mat.roughness = 0.28;
+            mat.metalness = 0.45;
           }
+          mat.needsUpdate = true;
         } else if (modelId === 'soldier') {
+          mat.map = null;
+          mat.aoMap = null;
           if (mName.includes('visor')) {
             mat.color.copy(accentColor);
             mat.emissive.copy(emissiveColor);
-            mat.emissiveIntensity = 1.15;
-            mat.roughness = 0.15;
-          } else {
-            mat.color.lerp(primaryColor, 0.42);
-            mat.roughness = Math.min(0.65, skin.roughness);
-            mat.metalness = Math.max(0.32, skin.metalness);
-          }
-        } else {
-          if (mName.includes('joints')) {
-            mat.color.copy(accentColor);
-            mat.emissive.copy(emissiveColor);
-            mat.emissiveIntensity = 0.85;
-            mat.roughness = 0.22;
+            mat.emissiveIntensity = 1.35;
+            mat.roughness = 0.12;
+            mat.metalness = 0.65;
           } else {
             mat.color.copy(primaryColor);
-            mat.roughness = Math.max(0.24, skin.roughness);
-            mat.metalness = Math.max(0.45, skin.metalness);
+            mat.emissive.copy(primaryColor);
+            mat.emissiveIntensity = 0.16;
+            mat.roughness = 0.38;
+            mat.metalness = 0.28;
           }
+          mat.needsUpdate = true;
+        } else {
+          mat.map = null;
+          if (mName.includes('joints')) {
+            mat.color.copy(secondaryColor);
+            mat.emissive.copy(emissiveColor);
+            mat.emissiveIntensity = 0.55;
+            mat.roughness = 0.28;
+            mat.metalness = 0.42;
+          } else {
+            mat.color.copy(primaryColor);
+            mat.emissive.copy(primaryColor);
+            mat.emissiveIntensity = 0.16;
+            mat.roughness = 0.34;
+            mat.metalness = 0.32;
+          }
+          mat.needsUpdate = true;
         }
       }
       return mat;
@@ -580,12 +610,18 @@ export async function createGltfRunnerInstance(
         }
       } else if (pose === 'jetpack') {
         rollPivot.rotation.z = leanZ;
-        characterHolder.rotation.x = -0.34;
-        if (leftUpLeg) leftUpLeg.rotation.x -= 0.25;
-        if (rightUpLeg) rightUpLeg.rotation.x -= 0.52;
-        if (rightLeg) rightLeg.rotation.x += 0.85;
-        if (leftArm) leftArm.rotation.x += 0.4;
-        if (rightArm) rightArm.rotation.x += 0.4;
+        characterHolder.rotation.x = -0.32;
+        if (leftUpLeg) leftUpLeg.rotation.x -= 0.22;
+        if (rightUpLeg) rightUpLeg.rotation.x -= 0.48;
+        if (rightLeg) rightLeg.rotation.x += 0.82;
+        if (leftArm) {
+          leftArm.rotation.x += 0.36;
+          leftArm.rotation.z -= 0.28;
+        }
+        if (rightArm) {
+          rightArm.rotation.x += 0.36;
+          rightArm.rotation.z += 0.28;
+        }
       } else if (pose === 'run') {
         rollPivot.rotation.z = leanZ;
         characterHolder.rotation.x = -0.09;

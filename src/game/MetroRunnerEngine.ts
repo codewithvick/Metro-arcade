@@ -25,6 +25,7 @@ import {
   getPowerUpDuration,
 } from './skins';
 import {soundFX} from './sound';
+import {createSkyDome, createSkyDomeTexture} from './scenery';
 import {createProceduralTextures, type ProceduralTextureSet} from './textures';
 import type {
   ActivePowerUpTimer,
@@ -95,7 +96,9 @@ export class MetroRunnerEngine {
   private hemiLight!: THREE.HemisphereLight;
   private keyLight!: THREE.DirectionalLight;
   private rimLight!: THREE.DirectionalLight;
+  private runnerLight!: THREE.PointLight;
   private sunDisc!: THREE.Mesh;
+  private skyDome!: THREE.Mesh;
   private textures!: ProceduralTextureSet;
   private sharedDisposables: Array<{dispose: () => void}> = [];
 
@@ -163,6 +166,8 @@ export class MetroRunnerEngine {
     car: {remaining: 0, duration: 8.5},
   };
   private jetpackCoinTimer = 0;
+  private flameTrailTimer = 0;
+  private sparkMat!: THREE.PointsMaterial;
 
   private boundResize: () => void;
   private boundContextLost: (e: Event) => void;
@@ -257,9 +262,13 @@ export class MetroRunnerEngine {
     this.keyLight.shadow.normalBias = 0.02;
     this.scene.add(this.keyLight);
 
-    this.rimLight = new THREE.DirectionalLight(theme.rimColor, 0.75);
+    this.rimLight = new THREE.DirectionalLight(theme.rimColor, 0.95);
     this.rimLight.position.set(-10, 12, -18);
     this.scene.add(this.rimLight);
+
+    this.runnerLight = new THREE.PointLight(0xffffff, 1.85, 10, 1.2);
+    this.runnerLight.position.set(0, 2.6, 2.4);
+    this.scene.add(this.runnerLight);
 
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
     this.textures = createProceduralTextures(maxAniso);
@@ -275,13 +284,25 @@ export class MetroRunnerEngine {
     const sunMat = new THREE.MeshBasicMaterial({
       color: theme.horizonHex,
       transparent: true,
-      opacity: 0.26,
+      opacity: 0.42,
       fog: false,
     });
     this.sharedDisposables.push(sunGeo, sunMat);
     this.sunDisc = new THREE.Mesh(sunGeo, sunMat);
-    this.sunDisc.position.set(0, 19, -165);
+    this.sunDisc.position.set(0, 26, -170);
     this.scene.add(this.sunDisc);
+
+    this.skyDome = createSkyDome(
+      `#${new THREE.Color(theme.zenithHex).getHexString()}`,
+      `#${new THREE.Color(theme.skyHex).getHexString()}`,
+      `#${new THREE.Color(theme.horizonHex).getHexString()}`,
+      (item) => {
+        this.sharedDisposables.push(item);
+        return item;
+      },
+      260,
+    );
+    this.scene.add(this.skyDome);
 
     const maxSparks = 110;
     this.sparkPositions = new Float32Array(maxSparks * 3);
@@ -303,12 +324,13 @@ export class MetroRunnerEngine {
     this.sparkGeo.setAttribute('position', new THREE.BufferAttribute(this.sparkPositions, 3));
     const sparkMat = new THREE.PointsMaterial({
       color: 0x93c5fd,
-      size: 0.48,
+      size: 0.52,
       map: this.textures.sparkGlow,
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
+    this.sparkMat = sparkMat;
     this.sharedDisposables.push(this.sparkGeo, sparkMat);
     this.sparkPoints = new THREE.Points(this.sparkGeo, sparkMat);
     this.sparkPoints.frustumCulled = false;
@@ -363,6 +385,17 @@ export class MetroRunnerEngine {
     this.rimLight?.color.setHex(theme.rimColor);
     if (this.sunDisc && this.sunDisc.material instanceof THREE.MeshBasicMaterial) {
       this.sunDisc.material.color.setHex(theme.horizonHex);
+    }
+    if (this.skyDome && this.skyDome.material instanceof THREE.MeshBasicMaterial) {
+      const nextTex = createSkyDomeTexture(
+        `#${new THREE.Color(theme.zenithHex).getHexString()}`,
+        `#${new THREE.Color(theme.skyHex).getHexString()}`,
+        `#${new THREE.Color(theme.horizonHex).getHexString()}`,
+      );
+      this.skyDome.material.map?.dispose();
+      this.skyDome.material.map = nextTex;
+      this.skyDome.material.needsUpdate = true;
+      this.sharedDisposables.push(nextTex);
     }
 
     if (!this.isSoftwareGl) {
@@ -526,6 +559,8 @@ export class MetroRunnerEngine {
       this.runnerRig.bodyPivot.scale.set(1, 1, 1);
       this.runnerRig.bodyPivot.rotation.set(0, 0, 0);
       this.runnerRig.carMesh.root.visible = false;
+      this.runnerRig.jetpackGroup.visible = false;
+      this.runnerRig.jetpackFlames.visible = false;
     }
     if (this.gltfRunner) {
       this.gltfRunner.root.visible = true;
@@ -845,8 +880,8 @@ export class MetroRunnerEngine {
         const rampEndZ = obs.z + 7.0;
         if (0 <= rampStartZ && 0 >= rampEndZ) {
           const t = (rampStartZ - 0) / (rampStartZ - rampEndZ);
-          const rampY = THREE.MathUtils.clamp(t * 3.2, 0, 3.2);
-          if (this.playerY >= rampY - 1.1) {
+          const rampY = THREE.MathUtils.clamp(t * 3.22, 0, 3.22);
+          if (this.playerY >= rampY - 1.45) {
             supportY = Math.max(supportY, rampY);
           }
         }
@@ -896,6 +931,10 @@ export class MetroRunnerEngine {
       return;
     }
 
+    // Push crashed obstacle slightly forward so the runner remains visible in front instead of buried inside the train
+    obs.z = Math.min(obs.z, -(obs.halfLength + 1.05));
+    obs.mesh.position.z = obs.z;
+
     this.phase = 'gameover';
     this.triggerShake(0.85);
     this.spawnSparkBurst(this.playerX, this.playerY + 0.9, 0, 40);
@@ -923,6 +962,7 @@ export class MetroRunnerEngine {
     this.runnerRig.rightLegPivot.rotation.x = 0;
     this.runnerRig.hoverboard.visible = false;
     this.runnerRig.carMesh.root.visible = false;
+    this.runnerRig.jetpackGroup.visible = false;
     this.runnerRig.jetpackFlames.visible = false;
     this.runnerRig.magnetRing.visible = false;
     this.runnerRig.leftShoeGlow.visible = false;
@@ -1013,16 +1053,16 @@ export class MetroRunnerEngine {
     const lateralVel = (this.playerX - prevX) / Math.max(delta, 0.001);
 
     if (jetpackActive) {
-      this.playerY = THREE.MathUtils.damp(this.playerY, 6.6, 6, delta);
+      this.playerY = THREE.MathUtils.damp(this.playerY, 5.25, 6, delta);
       this.playerVy = 0;
       this.isGrounded = false;
       this.rollTimer = 0;
 
       this.jetpackCoinTimer -= delta;
       if (this.jetpackCoinTimer <= 0) {
-        this.jetpackCoinTimer = 0.72;
+        this.jetpackCoinTimer = 0.68;
         const skyLane = Math.floor(Math.random() * 3);
-        this.spawnCoinLine(skyLane, -78, 4, 6.8);
+        this.spawnCoinLine(skyLane, -78, 4, 5.95);
       }
     } else if (carActive) {
       this.playerY = THREE.MathUtils.damp(this.playerY, 0, 14, delta);
@@ -1038,7 +1078,7 @@ export class MetroRunnerEngine {
       }
 
       if (this.jumpBufferTimer > 0 && this.coyoteTimer > 0) {
-        this.playerVy = sneakersActive ? 22.8 : 16.5;
+        this.playerVy = sneakersActive ? 22.8 : 13.8;
         this.isGrounded = false;
         this.coyoteTimer = 0;
         this.jumpBufferTimer = 0;
@@ -1091,14 +1131,16 @@ export class MetroRunnerEngine {
 
           let hit = false;
           if (obs.kind === 'low') {
-            hit = this.playerY < 1.02;
+            hit = this.playerY < 1.05;
           } else if (obs.kind === 'high') {
             const playerTop = this.rollTimer > 0 ? this.playerY + 0.85 : this.playerY + 1.85;
             hit = playerTop > 1.25 && this.playerY < 2.6;
           } else if (obs.kind === 'tall') {
+            hit = this.playerY < 2.45;
+          } else if (obs.kind === 'trainRamp') {
             hit = this.playerY < 2.35;
           } else {
-            hit = this.playerY < 2.65;
+            hit = this.playerY < 2.85;
           }
           if (hit) {
             this.handleObstacleCrash(obs);
@@ -1179,17 +1221,57 @@ export class MetroRunnerEngine {
 
     this.runnerRig.root.position.set(this.playerX, this.playerY, 0);
     this.runnerRig.root.rotation.set(0, 0, 0);
-    this.runnerRig.root.visible =
-      this.invulnTimer <= 0 || Math.floor(elapsed * 18) % 2 === 0;
+    this.runnerRig.root.visible = true;
+    if (this.runnerLight) {
+      this.runnerLight.position.set(this.playerX, this.playerY + 2.4, 2.5);
+    }
 
     this.runnerRig.bodyPivot.visible = !carActive && !this.gltfRunner;
+    this.runnerRig.backpack.visible = !jetpackActive;
     this.runnerRig.carMesh.root.visible = carActive && !this.gltfCar;
     this.runnerRig.hoverboard.visible = isBoardActive;
-    this.runnerRig.jetpackFlames.visible = jetpackActive;
+    this.runnerRig.jetpackGroup.visible = jetpackActive && !carActive;
+    this.runnerRig.jetpackFlames.visible = jetpackActive && !carActive;
     this.runnerRig.magnetRing.visible = magnetActive && !carActive;
     this.runnerRig.magnetRing.rotation.z = elapsed * 3.5;
-    this.runnerRig.leftShoeGlow.visible = sneakersActive;
-    this.runnerRig.rightShoeGlow.visible = sneakersActive;
+    this.runnerRig.magnetRing.position.y = 1.05 + Math.sin(elapsed * 5.2) * 0.08;
+    this.runnerRig.leftShoeGlow.visible = sneakersActive && !carActive && !jetpackActive;
+    this.runnerRig.rightShoeGlow.visible = sneakersActive && !carActive && !jetpackActive;
+    if (this.runnerRig.leftShoeGlow.visible) {
+      const bootPhase = Math.sin(this.runAnimPhase);
+      this.runnerRig.leftShoeGlow.position.y = 0.14 + Math.max(0, bootPhase) * 0.22;
+      this.runnerRig.rightShoeGlow.position.y = 0.14 + Math.max(0, -bootPhase) * 0.22;
+    }
+
+    if (this.sparkMat) {
+      this.sparkMat.color.setHex(jetpackActive || carActive ? 0xff8a1a : 0x93c5fd);
+    }
+
+    const leanZ = THREE.MathUtils.clamp(-lateralVel * 0.035, -0.35, 0.35);
+    if (jetpackActive && !carActive) {
+      this.runnerRig.jetpackGroup.position.set(0, 1.18, 0.16);
+      this.runnerRig.jetpackGroup.rotation.set(-0.32, 0, leanZ);
+      const flamePulse = 0.92 + Math.sin(elapsed * 48) * 0.24;
+      this.runnerRig.jetpackFlames.scale.set(
+        0.96 + Math.sin(elapsed * 34) * 0.1,
+        0.96 + Math.sin(elapsed * 34) * 0.1,
+        flamePulse,
+      );
+
+      this.flameTrailTimer -= delta;
+      if (this.flameTrailTimer <= 0) {
+        this.flameTrailTimer = 0.035;
+        this.spawnSparkBurst(this.playerX - 0.18, this.playerY + 0.72, 0.52, 2);
+        this.spawnSparkBurst(this.playerX + 0.18, this.playerY + 0.72, 0.52, 2);
+      }
+    } else if (carActive) {
+      this.flameTrailTimer -= delta;
+      if (this.flameTrailTimer <= 0) {
+        this.flameTrailTimer = 0.04;
+        this.spawnSparkBurst(this.playerX - 0.45, this.playerY + 0.45, 2.3, 2);
+        this.spawnSparkBurst(this.playerX + 0.45, this.playerY + 0.45, 2.3, 2);
+      }
+    }
 
     const groundY = this.getSurfaceSupportY(this.playerX);
     const heightAbove = Math.max(0, this.playerY - groundY);
@@ -1248,7 +1330,7 @@ export class MetroRunnerEngine {
       }
       this.runnerRig.carMesh.nitroFlames.scale.z = 0.85 + Math.sin(elapsed * 45) * 0.28;
     } else if (!this.gltfRunner) {
-      this.runnerRig.bodyPivot.rotation.z = THREE.MathUtils.clamp(-lateralVel * 0.035, -0.35, 0.35);
+      this.runnerRig.bodyPivot.rotation.z = leanZ;
 
       if (jetpackActive) {
         this.runnerRig.bodyPivot.position.y = 0.92;
@@ -1258,7 +1340,6 @@ export class MetroRunnerEngine {
         this.runnerRig.rightArmPivot.rotation.x = -0.5;
         this.runnerRig.leftLegPivot.rotation.x = 0.25;
         this.runnerRig.rightLegPivot.rotation.x = 0.45;
-        this.runnerRig.jetpackFlames.scale.y = 0.85 + Math.sin(elapsed * 45) * 0.25;
       } else if (isRolling) {
         const rollProgress = THREE.MathUtils.clamp(1 - this.rollTimer / 0.65, 0, 1);
         this.runnerRig.bodyPivot.position.y = 0.56;
@@ -1308,8 +1389,8 @@ export class MetroRunnerEngine {
 
     const targetCamX = this.playerX * 0.62 + shakeX;
     const targetCamY =
-      this.playerY * 0.8 + (carActive ? 3.5 : jetpackActive ? 3.4 : 4.35) + shakeY;
-    const targetCamZ = carActive ? 7.8 : 6.8;
+      this.playerY * 0.88 + (carActive ? 3.5 : jetpackActive ? 3.85 : 4.35) + shakeY;
+    const targetCamZ = carActive ? 7.8 : jetpackActive ? 7.5 : 6.8;
     const baseFov = this.settings.fov || 75;
     const targetFov = carActive
       ? Math.min(98, baseFov + 10)
@@ -1322,7 +1403,11 @@ export class MetroRunnerEngine {
     this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, targetCamZ, 8, delta);
     this.camera.fov = THREE.MathUtils.damp(this.camera.fov, targetFov, 5, delta);
     this.camera.updateProjectionMatrix();
-    this.camera.lookAt(this.playerX * 0.45, this.playerY + (carActive ? 1.1 : 1.55), -14);
+    this.camera.lookAt(
+      this.playerX * 0.45,
+      this.playerY + (carActive ? 1.1 : jetpackActive ? 1.05 : 1.55),
+      -14,
+    );
 
     this.hudAccumulator += delta;
     if (this.hudAccumulator >= 0.065) {

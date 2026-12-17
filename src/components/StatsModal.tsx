@@ -76,16 +76,16 @@ export function StatsModal({progress, onClose}: StatsModalProps) {
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-5">
-      <div className="w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-xl bg-[#070b14] border border-white/15 p-5 sm:p-6 shadow-2xl">
-        <div className="flex items-start justify-between gap-3 pb-4 border-b border-white/10">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-2.5 sm:p-5">
+      <div className="w-full max-w-3xl max-h-[94vh] overflow-y-auto bg-[#070b14] border-2 border-white shadow-[6px_6px_0px_0px_#2563eb] p-4 sm:p-6">
+        <div className="flex items-start justify-between gap-3 pb-3.5 border-b-2 border-white/20">
           <div className="flex items-center gap-2.5">
             <Trophy className="w-5 h-5 text-blue-400" />
             <div>
-              <h2 className="font-display text-xl font-bold text-white">
-                Operator Career Stats & Badges
+              <h2 className="font-display text-lg sm:text-xl font-bold uppercase text-white">
+                Operator Career Stats &amp; Badges
               </h2>
-              <p className="text-xs text-slate-400 tabular-nums">
+              <p className="text-xs font-bold text-blue-300 tabular-nums">
                 {unlockedBadges}/{BADGES.length} Achievement Badges Earned
               </p>
             </div>
@@ -95,52 +95,52 @@ export function StatsModal({progress, onClose}: StatsModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close stats"
-            className="rounded-lg bg-[#0d1424] hover:bg-blue-950 border border-white/15 p-2 text-white cursor-pointer"
+            className="bg-white text-black hover:bg-blue-50 border-2 border-black shadow-[3px_3px_0px_0px_#2563eb] p-2 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Career Totals */}
-        <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
-          <div className="rounded-xl bg-[#0b1120] border border-white/12 p-3.5">
-            <div className="text-[11px] text-slate-400">Total Distance Run</div>
-            <div className="mt-1 font-display text-xl font-bold text-white">
+        <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5 tabular-nums">
+          <div className="bg-white text-black border-2 border-black shadow-[4px_4px_0px_0px_#2563eb] p-3">
+            <div className="text-[10px] font-extrabold uppercase text-blue-700">Total Distance</div>
+            <div className="mt-1 font-display text-xl font-bold">
               {progress.totalDistance.toLocaleString()} m
             </div>
           </div>
-          <div className="rounded-xl bg-[#0b1120] border border-white/12 p-3.5">
-            <div className="text-[11px] text-slate-400">Cases Solved</div>
-            <div className="mt-1 font-display text-xl font-bold text-blue-400">
+          <div className="bg-[#0b1120] border-2 border-white shadow-[4px_4px_0px_0px_#000000] p-3">
+            <div className="text-[10px] font-extrabold uppercase text-blue-400">Cases Solved</div>
+            <div className="mt-1 font-display text-xl font-bold text-white">
               {progress.solvedCases.length}/4
             </div>
           </div>
-          <div className="rounded-xl bg-[#0b1120] border border-white/12 p-3.5">
-            <div className="text-[11px] text-slate-400">FPS Eliminations</div>
+          <div className="bg-[#0b1120] border-2 border-white shadow-[4px_4px_0px_0px_#000000] p-3">
+            <div className="text-[10px] font-extrabold uppercase text-blue-400">Eliminations</div>
             <div className="mt-1 font-display text-xl font-bold text-white">
               {progress.totalEliminations}
             </div>
           </div>
-          <div className="rounded-xl bg-[#0b1120] border border-white/12 p-3.5">
-            <div className="text-[11px] text-slate-400">Race Wins & Smashes</div>
-            <div className="mt-1 font-display text-xl font-bold text-sky-300">
+          <div className="bg-blue-600 text-white border-2 border-white shadow-[4px_4px_0px_0px_#000000] p-3">
+            <div className="text-[10px] font-extrabold uppercase text-blue-100">Wins &amp; Smashes</div>
+            <div className="mt-1 font-display text-xl font-bold">
               {progress.raceWins}W / {progress.totalTakedowns}T
             </div>
           </div>
         </div>
 
         {/* 3D Game High Scores */}
-        <div className="mt-5 rounded-xl bg-[#0b1120] border border-white/12 p-4">
-          <div className="text-xs font-bold text-blue-400 mb-3">
+        <div className="mt-4 bg-[#0b1120] border-2 border-white shadow-[4px_4px_0px_0px_#000000] p-4">
+          <div className="text-xs font-extrabold uppercase text-blue-400 mb-3">
             3D Suite High Scores
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {gameScores.map((gs) => (
               <div
                 key={gs.label}
-                className="flex items-center justify-between rounded-lg bg-black/50 border border-white/10 px-3.5 py-2.5 text-xs"
+                className="flex items-center justify-between bg-black border-2 border-white/60 px-3 py-2 text-xs"
               >
-                <span className="font-semibold text-slate-300">{gs.label}</span>
+                <span className="font-bold text-slate-200">{gs.label}</span>
                 <span className="font-display font-bold text-white tabular-nums">{gs.value}</span>
               </div>
             ))}
@@ -148,34 +148,36 @@ export function StatsModal({progress, onClose}: StatsModalProps) {
         </div>
 
         {/* Badges */}
-        <div className="mt-5">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-blue-400 mb-3">
+        <div className="mt-4">
+          <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase text-blue-400 mb-2.5">
             <Award className="w-4 h-4" />
             Achievement Badges
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {BADGES.map((badge) => {
               const earned = badge.unlocked(progress);
               return (
                 <div
                   key={badge.id}
-                  className={`rounded-xl p-3.5 border ${
+                  className={`p-3.5 border-2 ${
                     earned
-                      ? 'bg-blue-600/18 border-blue-400/70'
-                      : 'bg-[#0b1120] border-white/10 opacity-75'
+                      ? 'bg-white text-black border-black shadow-[4px_4px_0px_0px_#2563eb]'
+                      : 'bg-[#0b1120] text-white border-white/50 opacity-75'
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-display text-sm font-bold text-white">
+                    <span className="font-display text-sm font-bold uppercase">
                       {badge.title}
                     </span>
                     {earned ? (
-                      <CheckCircle2 className="w-4 h-4 text-blue-400" />
+                      <CheckCircle2 className="w-4 h-4 text-blue-600" />
                     ) : (
-                      <Lock className="w-3.5 h-3.5 text-slate-500" />
+                      <Lock className="w-3.5 h-3.5 text-slate-400" />
                     )}
                   </div>
-                  <p className="mt-1 text-xs text-slate-400">{badge.desc}</p>
+                  <p className={`mt-1 text-xs ${earned ? 'text-slate-700' : 'text-slate-400'}`}>
+                    {badge.desc}
+                  </p>
                 </div>
               );
             })}
