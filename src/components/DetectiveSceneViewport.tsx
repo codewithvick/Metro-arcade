@@ -1049,12 +1049,12 @@ export function DetectiveSceneViewport({
   }, [caseId, evidenceNodes]);
 
   return (
-    <div className="relative w-full h-64 sm:h-80 overflow-hidden border-2 border-white bg-[#182235] select-none">
+    <div className="relative w-full h-64 sm:h-80 overflow-hidden border-2 border-violet-400 bg-[#140d24] select-none">
       <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing touch-none" />
 
       <div className="pointer-events-none absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 bg-black/85 border-2 border-white px-2.5 py-1 text-[11px] font-bold uppercase text-blue-300">
-          <Eye className="w-3.5 h-3.5" />
+        <div className="flex items-center gap-1.5 bg-[#120b20]/90 border-2 border-violet-400 px-2.5 py-1 text-[11px] font-bold uppercase text-amber-300">
+          <Eye className="w-3.5 h-3.5 text-violet-300" />
           <span>Drag to Orbit · Tap Prop to Scan</span>
         </div>
 
@@ -1065,9 +1065,9 @@ export function DetectiveSceneViewport({
               orbitRef.current = {yaw: 0, pitch: 0.4};
               onResetCamera();
             }}
-            className="pointer-events-auto flex items-center gap-1 bg-white border-2 border-black shadow-[2px_2px_0px_0px_#2563eb] px-2.5 py-1 text-[11px] font-extrabold uppercase text-black hover:bg-blue-50 cursor-pointer"
+            className="pointer-events-auto flex items-center gap-1 bg-amber-300 border-2 border-black shadow-[2px_2px_0px_0px_#a855f7] px-2.5 py-1 text-[11px] font-extrabold uppercase text-black hover:bg-amber-200 cursor-pointer"
           >
-            <RotateCcw className="w-3 h-3 text-blue-600" />
+            <RotateCcw className="w-3 h-3 text-violet-700" />
             Room Overview
           </button>
         )}
@@ -1085,10 +1085,10 @@ export function DetectiveSceneViewport({
               onClick={() => onSelectEvidence(node.id)}
               className={`px-2.5 py-1 text-[11px] font-extrabold uppercase border-2 transition-colors cursor-pointer ${
                 focused
-                  ? 'bg-blue-600 border-white text-white shadow-[2px_2px_0px_0px_#000000]'
+                  ? 'bg-violet-500 border-white text-white shadow-[2px_2px_0px_0px_#facc15]'
                   : scanned
-                    ? 'bg-white border-black text-blue-700'
-                    : 'bg-black/90 border-white/75 text-white hover:border-blue-400'
+                    ? 'bg-emerald-400 border-black text-black'
+                    : 'bg-[#120b20]/90 border-violet-400/75 text-white hover:border-amber-300'
               }`}
             >
               0{idx + 1}. {node.location}

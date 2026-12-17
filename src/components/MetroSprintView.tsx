@@ -263,7 +263,7 @@ export function MetroSprintView({
 
       {hud.webglError && (
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-[#060912] p-4 sm:p-6">
-          <div className="max-w-md bg-black border-2 border-white shadow-[6px_6px_0px_0px_#2563eb] p-6 text-center">
+          <div className="max-w-md bg-black border-2 border-cyan-400 shadow-[6px_6px_0px_0px_#06b6d4] p-6 text-center">
             <h1 className="font-display text-2xl font-bold uppercase text-white">Metro Sprint 3D</h1>
             <p className="mt-2 text-sm text-slate-300">{hud.webglError}</p>
           </div>
@@ -278,30 +278,30 @@ export function MetroSprintView({
               <button
                 type="button"
                 onClick={onExit}
-                className="flex items-center gap-1.5 bg-black border-2 border-white shadow-[3px_3px_0px_0px_#2563eb] px-3 py-1.5 text-xs font-extrabold uppercase text-white hover:bg-blue-600 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none cursor-pointer"
+                className="flex items-center gap-1.5 bg-[#0f172a] border-2 border-white shadow-[3px_3px_0px_0px_#06b6d4] px-3 py-1.5 text-xs font-extrabold uppercase text-white hover:bg-cyan-400 hover:text-black active:translate-x-[1px] active:translate-y-[1px] active:shadow-none cursor-pointer"
               >
-                <ArrowLeft className="w-4 h-4 text-blue-400" />
+                <ArrowLeft className="w-4 h-4 text-cyan-400" />
                 Hub
               </button>
-              <div className="hidden sm:block bg-white text-black border-2 border-black shadow-[3px_3px_0px_0px_#2563eb] px-3 py-1 [@media(max-height:500px)]:hidden">
+              <div className="hidden sm:block bg-cyan-400 text-black border-2 border-black shadow-[3px_3px_0px_0px_#facc15] px-3 py-1 [@media(max-height:500px)]:hidden">
                 <div className="font-display text-sm font-bold uppercase leading-none">
                   Metro Sprint 3D
                 </div>
-                <div className="text-[10px] font-bold text-blue-700 mt-0.5">
+                <div className="text-[10px] font-extrabold text-slate-900 mt-0.5">
                   {activeSkin.name} · Coupe: {activeCar.name}
                 </div>
               </div>
             </div>
 
             <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
-              <div className="flex items-center gap-2 bg-black border-2 border-white shadow-[3px_3px_0px_0px_#2563eb] px-2.5 py-1.5 text-xs font-extrabold tabular-nums">
-                <span className="flex items-center gap-1 text-white">
-                  <Trophy className="w-3.5 h-3.5 text-blue-400" />
+              <div className="flex items-center gap-2 bg-[#0f172a] border-2 border-white shadow-[3px_3px_0px_0px_#facc15] px-2.5 py-1.5 text-xs font-extrabold tabular-nums">
+                <span className="flex items-center gap-1 text-emerald-300">
+                  <Trophy className="w-3.5 h-3.5 text-emerald-400" />
                   {progress.highScore.toLocaleString()}
                 </span>
                 <span aria-hidden="true" className="text-white/30">|</span>
-                <span className="flex items-center gap-1 text-blue-300">
-                  <Coins className="w-3.5 h-3.5 text-white" />
+                <span className="flex items-center gap-1 text-amber-300">
+                  <Coins className="w-3.5 h-3.5 text-yellow-400" />
                   {progress.coins.toLocaleString()}
                 </span>
               </div>
@@ -310,9 +310,9 @@ export function MetroSprintView({
                 type="button"
                 onClick={onOpenStory}
                 aria-label="Story Codex"
-                className="hidden sm:flex items-center gap-1.5 bg-black border-2 border-white shadow-[3px_3px_0px_0px_#000000] px-2.5 py-1.5 text-xs font-extrabold uppercase text-white hover:border-blue-400 cursor-pointer"
+                className="hidden sm:flex items-center gap-1.5 bg-violet-600 border-2 border-white shadow-[3px_3px_0px_0px_#000000] px-2.5 py-1.5 text-xs font-extrabold uppercase text-white hover:bg-violet-500 cursor-pointer"
               >
-                <BookOpen className="w-3.5 h-3.5 text-blue-400" />
+                <BookOpen className="w-3.5 h-3.5 text-amber-300" />
                 Story
               </button>
 
@@ -320,19 +320,19 @@ export function MetroSprintView({
                 type="button"
                 onClick={onOpenSettings}
                 aria-label="Settings"
-                className="flex items-center justify-center w-9 h-9 bg-black border-2 border-white shadow-[3px_3px_0px_0px_#000000] text-white hover:border-blue-400 cursor-pointer"
+                className="flex items-center justify-center w-9 h-9 bg-rose-500 border-2 border-white shadow-[3px_3px_0px_0px_#000000] text-white hover:bg-rose-400 cursor-pointer"
               >
-                <Settings className="w-4 h-4 text-blue-400" />
+                <Settings className="w-4 h-4" />
               </button>
 
               <button
                 type="button"
                 onClick={onToggleSound}
                 aria-label={progress.soundEnabled ? 'Mute sound' : 'Unmute sound'}
-                className="flex items-center justify-center w-9 h-9 bg-black border-2 border-white shadow-[3px_3px_0px_0px_#000000] text-white hover:border-blue-400 cursor-pointer"
+                className="flex items-center justify-center w-9 h-9 bg-[#0f172a] border-2 border-white shadow-[3px_3px_0px_0px_#06b6d4] text-white hover:border-cyan-400 cursor-pointer"
               >
                 {progress.soundEnabled ? (
-                  <Volume2 className="w-4 h-4" />
+                  <Volume2 className="w-4 h-4 text-cyan-300" />
                 ) : (
                   <VolumeX className="w-4 h-4 text-slate-400" />
                 )}
@@ -346,24 +346,24 @@ export function MetroSprintView({
               <button
                 type="button"
                 onClick={onOpenArmory}
-                className="flex items-center gap-2 bg-white text-black hover:bg-blue-50 border-2 border-black shadow-[4px_4px_0px_0px_#2563eb] px-4 py-2.5 [@media(max-height:500px)]:py-2 text-xs font-extrabold uppercase active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer"
+                className="flex items-center gap-2 bg-amber-400 text-black hover:bg-amber-300 border-2 border-black shadow-[4px_4px_0px_0px_#f97316] px-4 py-2.5 [@media(max-height:500px)]:py-2 text-xs font-extrabold uppercase active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer"
               >
-                <SlidersHorizontal className="w-4 h-4 text-blue-600" />
+                <SlidersHorizontal className="w-4 h-4 text-black" />
                 ME &amp; ARMORY
               </button>
 
               <button
                 type="button"
                 onClick={handleStartRun}
-                className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 border-2 border-white shadow-[4px_4px_0px_0px_#000000] px-7 py-2.5 [@media(max-height:500px)]:py-2 font-display text-sm sm:text-base font-bold uppercase tracking-wide text-white active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer"
+                className="flex items-center gap-2 bg-cyan-400 hover:bg-cyan-300 border-2 border-black shadow-[4px_4px_0px_0px_#facc15] px-7 py-2.5 [@media(max-height:500px)]:py-2 font-display text-sm sm:text-base font-bold uppercase tracking-wide text-black active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer"
               >
-                <Play className="w-5 h-5 fill-white" />
+                <Play className="w-5 h-5 fill-black" />
                 TAP TO PLAY
               </button>
             </div>
 
             {progress.settings.showControlsHints && (
-              <div className="text-[10px] sm:text-[11px] font-bold text-white bg-black border-2 border-white px-3 py-1 text-center [@media(max-height:500px)]:hidden">
+              <div className="text-[10px] sm:text-[11px] font-bold text-white bg-[#0f172a]/95 border-2 border-cyan-400 px-3 py-1 text-center [@media(max-height:500px)]:hidden">
                 A/D or Swipe Steer · W/Space Jump · S Roll · Shift/Double-Tap Hoverboard
               </div>
             )}
@@ -385,21 +385,21 @@ export function MetroSprintView({
                     : engineRef.current?.resumeRun()
                 }
                 aria-label="Pause game"
-                className="flex items-center justify-center w-10 h-10 bg-black border-2 border-white shadow-[3px_3px_0px_0px_#2563eb] text-white hover:bg-blue-600 cursor-pointer shrink-0"
+                className="flex items-center justify-center w-10 h-10 bg-[#0f172a] border-2 border-white shadow-[3px_3px_0px_0px_#06b6d4] text-white hover:bg-cyan-400 hover:text-black cursor-pointer shrink-0"
               >
                 <Pause className="w-4 h-4" />
               </button>
 
-              <div className="bg-black border-2 border-white shadow-[3px_3px_0px_0px_#000000] px-2.5 py-1.5 min-w-[122px] sm:min-w-[165px]">
-                <div className="flex items-center justify-between text-[10px] font-extrabold uppercase text-blue-300 tabular-nums">
+              <div className="bg-[#0f172a] border-2 border-white shadow-[3px_3px_0px_0px_#facc15] px-2.5 py-1.5 min-w-[122px] sm:min-w-[165px]">
+                <div className="flex items-center justify-between text-[10px] font-extrabold uppercase text-cyan-300 tabular-nums">
                   <span className="flex items-center gap-1">
-                    <Target className="w-3 h-3" />
+                    <Target className="w-3 h-3 text-yellow-400" />
                     RUN {missionTargetMeters}M
                   </span>
                   <span className="text-white">{hud.distance}m</span>
                 </div>
                 <div className="mt-1 h-2 w-full bg-white/15 border border-white/40 overflow-hidden">
-                  <div className="h-full bg-blue-500" style={{width: `${missionPct}%`}} />
+                  <div className="h-full bg-gradient-to-r from-cyan-400 to-yellow-400" style={{width: `${missionPct}%`}} />
                 </div>
               </div>
             </div>
@@ -407,10 +407,10 @@ export function MetroSprintView({
             {/* Top-Right Score + Multiplier + Coins Bank */}
             <div className="pointer-events-auto flex flex-col items-end gap-1.5">
               <div className="flex items-center gap-2">
-                <div className="bg-white text-black border-2 border-black shadow-[4px_4px_0px_0px_#2563eb] px-3 py-1.5 text-right tabular-nums">
+                <div className="bg-amber-400 text-black border-2 border-black shadow-[4px_4px_0px_0px_#06b6d4] px-3 py-1.5 text-right tabular-nums">
                   <div className="flex items-baseline justify-end gap-2">
                     {hud.scoreMultiplier > 1 && (
-                      <span className="font-display text-xs sm:text-sm font-bold text-blue-600">
+                      <span className="font-display text-xs sm:text-sm font-bold text-rose-700">
                         {hud.scoreMultiplier}X
                       </span>
                     )}
@@ -419,14 +419,14 @@ export function MetroSprintView({
                     </span>
                   </div>
                   <div className="flex items-center justify-end gap-2 mt-0.5 text-[10px] sm:text-[11px] font-extrabold uppercase">
-                    <span className="flex items-center gap-1 text-blue-700">
+                    <span className="flex items-center gap-1 text-black">
                       <Coins className="w-3 h-3 text-black" />
                       {hud.runCoins}
                     </span>
                     {hud.isCarMode && (
-                      <span className="text-black">· SMASH {hud.carTakedowns}</span>
+                      <span className="text-red-700">· SMASH {hud.carTakedowns}</span>
                     )}
-                    {hud.isNewRecord && <span className="text-blue-600">· RECORD</span>}
+                    {hud.isNewRecord && <span className="text-emerald-800">· RECORD</span>}
                   </div>
                 </div>
 
@@ -434,10 +434,10 @@ export function MetroSprintView({
                   type="button"
                   onClick={onToggleSound}
                   aria-label={progress.soundEnabled ? 'Mute sound' : 'Unmute sound'}
-                  className="hidden sm:flex items-center justify-center w-9 h-9 bg-black border-2 border-white shadow-[3px_3px_0px_0px_#000000] text-white hover:border-blue-400 cursor-pointer"
+                  className="hidden sm:flex items-center justify-center w-9 h-9 bg-[#0f172a] border-2 border-white shadow-[3px_3px_0px_0px_#000000] text-white hover:border-cyan-400 cursor-pointer"
                 >
                   {progress.soundEnabled ? (
-                    <Volume2 className="w-4 h-4" />
+                    <Volume2 className="w-4 h-4 text-cyan-300" />
                   ) : (
                     <VolumeX className="w-4 h-4 text-slate-400" />
                   )}
@@ -449,8 +449,8 @@ export function MetroSprintView({
           {/* Bottom-Left Active Hoverboard & Power-Up Timers */}
           <div className="pointer-events-none fixed bottom-3 sm:bottom-4 [@media(max-height:500px)]:bottom-2 left-3 sm:left-4 z-20 flex flex-col gap-1.5">
             {hud.hoverboardRemaining > 0 && (
-              <div className="w-36 sm:w-44 bg-black border-2 border-blue-400 shadow-[3px_3px_0px_0px_#2563eb] px-2.5 py-1.5">
-                <div className="flex items-center justify-between text-[11px] font-extrabold uppercase text-blue-300">
+              <div className="w-36 sm:w-44 bg-[#0f172a] border-2 border-cyan-400 shadow-[3px_3px_0px_0px_#06b6d4] px-2.5 py-1.5">
+                <div className="flex items-center justify-between text-[11px] font-extrabold uppercase text-cyan-300">
                   <span className="flex items-center gap-1.5">
                     <Shield className="w-3.5 h-3.5" />
                     Hoverboard
@@ -459,7 +459,7 @@ export function MetroSprintView({
                 </div>
                 <div className="mt-1 h-1.5 w-full bg-white/15 overflow-hidden">
                   <div
-                    className="h-full bg-blue-400"
+                    className="h-full bg-cyan-400"
                     style={{
                       width: `${Math.min(100, (hud.hoverboardRemaining / hud.hoverboardDuration) * 100)}%`,
                     }}
@@ -475,7 +475,7 @@ export function MetroSprintView({
               return (
                 <div
                   key={p.type}
-                  className="w-36 sm:w-44 bg-black border-2 border-white shadow-[3px_3px_0px_0px_#000000] px-2.5 py-1.5"
+                  className="w-36 sm:w-44 bg-[#0f172a] border-2 border-white shadow-[3px_3px_0px_0px_#000000] px-2.5 py-1.5"
                 >
                   <div className="flex items-center justify-between text-[11px] font-extrabold uppercase text-white">
                     <span className="flex items-center gap-1.5">
@@ -501,7 +501,7 @@ export function MetroSprintView({
               type="button"
               onClick={() => engineRef.current?.jump()}
               aria-label="Jump"
-              className="flex lg:hidden items-center justify-center w-11 h-11 [@media(max-height:500px)]:w-10 [@media(max-height:500px)]:h-10 bg-black border-2 border-white shadow-[3px_3px_0px_0px_#2563eb] text-white active:bg-blue-600 cursor-pointer"
+              className="flex lg:hidden items-center justify-center w-11 h-11 [@media(max-height:500px)]:w-10 [@media(max-height:500px)]:h-10 bg-[#0f172a] border-2 border-white shadow-[3px_3px_0px_0px_#06b6d4] text-white active:bg-cyan-400 active:text-black cursor-pointer"
             >
               <ArrowUp className="w-5 h-5" />
             </button>
@@ -509,7 +509,7 @@ export function MetroSprintView({
               type="button"
               onClick={() => engineRef.current?.roll()}
               aria-label="Roll"
-              className="flex lg:hidden items-center justify-center w-11 h-11 [@media(max-height:500px)]:w-10 [@media(max-height:500px)]:h-10 bg-black border-2 border-white shadow-[3px_3px_0px_0px_#2563eb] text-white active:bg-blue-600 cursor-pointer"
+              className="flex lg:hidden items-center justify-center w-11 h-11 [@media(max-height:500px)]:w-10 [@media(max-height:500px)]:h-10 bg-[#0f172a] border-2 border-white shadow-[3px_3px_0px_0px_#facc15] text-white active:bg-yellow-400 active:text-black cursor-pointer"
             >
               <ArrowDown className="w-5 h-5" />
             </button>
@@ -517,7 +517,7 @@ export function MetroSprintView({
               type="button"
               disabled={progress.hoverboards <= 0 || hud.hoverboardRemaining > 0 || hud.isCarMode}
               onClick={() => engineRef.current?.activateHoverboard()}
-              className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-500 disabled:bg-black disabled:text-slate-500 border-2 border-white disabled:border-white/40 shadow-[3px_3px_0px_0px_#000000] px-3.5 py-2.5 [@media(max-height:500px)]:py-2 text-xs font-extrabold uppercase text-white cursor-pointer disabled:cursor-not-allowed tabular-nums"
+              className="flex items-center gap-1.5 bg-cyan-400 hover:bg-cyan-300 disabled:bg-slate-800 disabled:text-slate-500 border-2 border-black disabled:border-white/40 shadow-[3px_3px_0px_0px_#facc15] px-3.5 py-2.5 [@media(max-height:500px)]:py-2 text-xs font-extrabold uppercase text-black cursor-pointer disabled:cursor-not-allowed tabular-nums"
             >
               <Shield className="w-4 h-4" />
               <span>
@@ -532,9 +532,9 @@ export function MetroSprintView({
 
       {hud.phase === 'paused' && (
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/80 p-3 sm:p-4">
-          <div className="w-full max-w-sm max-h-[92vh] overflow-y-auto bg-[#070b14] border-2 border-white shadow-[6px_6px_0px_0px_#2563eb] p-5 sm:p-6">
+          <div className="w-full max-w-sm max-h-[92vh] overflow-y-auto bg-[#0f172a] border-2 border-white shadow-[6px_6px_0px_0px_#06b6d4] p-5 sm:p-6">
             <h2 className="font-display text-2xl font-bold uppercase text-white">Run Paused</h2>
-            <p className="mt-1 text-xs font-bold text-blue-300 tabular-nums">
+            <p className="mt-1 text-xs font-bold text-cyan-300 tabular-nums">
               Score {hud.score.toLocaleString()} · {hud.distance} m · {hud.runCoins} Coins
             </p>
 
@@ -542,15 +542,15 @@ export function MetroSprintView({
               <button
                 type="button"
                 onClick={() => engineRef.current?.resumeRun()}
-                className="flex items-center justify-center gap-2 w-full bg-blue-600 hover:bg-blue-500 border-2 border-white shadow-[3px_3px_0px_0px_#000000] py-2.5 font-display text-sm font-bold uppercase text-white cursor-pointer"
+                className="flex items-center justify-center gap-2 w-full bg-cyan-400 hover:bg-cyan-300 border-2 border-black shadow-[3px_3px_0px_0px_#facc15] py-2.5 font-display text-sm font-bold uppercase text-black cursor-pointer"
               >
-                <Play className="w-4 h-4 fill-white" />
+                <Play className="w-4 h-4 fill-black" />
                 Resume Run
               </button>
               <button
                 type="button"
                 onClick={handleStartRun}
-                className="flex items-center justify-center gap-2 w-full bg-white text-black hover:bg-blue-50 border-2 border-black shadow-[3px_3px_0px_0px_#2563eb] py-2.5 font-display text-sm font-bold uppercase cursor-pointer"
+                className="flex items-center justify-center gap-2 w-full bg-amber-400 text-black hover:bg-amber-300 border-2 border-black shadow-[3px_3px_0px_0px_#f97316] py-2.5 font-display text-sm font-bold uppercase cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
                 Restart
@@ -558,9 +558,9 @@ export function MetroSprintView({
               <button
                 type="button"
                 onClick={() => engineRef.current?.returnToMenu()}
-                className="flex items-center justify-center gap-2 w-full bg-[#0d1424] hover:bg-blue-950 border-2 border-white/70 py-2.5 text-sm font-bold uppercase text-white cursor-pointer"
+                className="flex items-center justify-center gap-2 w-full bg-[#1e293b] hover:bg-slate-700 border-2 border-white/70 py-2.5 text-sm font-bold uppercase text-white cursor-pointer"
               >
-                <Home className="w-4 h-4" />
+                <Home className="w-4 h-4 text-cyan-400" />
                 Station Overview
               </button>
               <button
@@ -578,11 +578,11 @@ export function MetroSprintView({
 
       {hud.phase === 'gameover' && (
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/80 p-3 sm:p-4">
-          <div className="w-full max-w-md max-h-[92vh] overflow-y-auto bg-[#070b14] border-2 border-white shadow-[6px_6px_0px_0px_#2563eb] p-5 sm:p-6">
+          <div className="w-full max-w-md max-h-[92vh] overflow-y-auto bg-[#0f172a] border-2 border-white shadow-[6px_6px_0px_0px_#06b6d4] p-5 sm:p-6">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-2xl font-bold uppercase text-white">Run Complete</h2>
               {hud.isNewRecord && (
-                <span className="bg-blue-600 border-2 border-white px-2 py-0.5 font-display text-xs font-bold uppercase text-white">
+                <span className="bg-emerald-400 border-2 border-black px-2 py-0.5 font-display text-xs font-bold uppercase text-black">
                   New Best
                 </span>
               )}
@@ -597,13 +597,13 @@ export function MetroSprintView({
               </div>
               <div>
                 <div className="text-[11px] font-bold uppercase text-slate-400">Distance</div>
-                <div className="mt-0.5 font-display text-xl font-bold text-sky-300 tabular-nums">
+                <div className="mt-0.5 font-display text-xl font-bold text-cyan-300 tabular-nums">
                   {lastRunSummary?.distance ?? hud.distance} m
                 </div>
               </div>
               <div>
                 <div className="text-[11px] font-bold uppercase text-slate-400">Coins</div>
-                <div className="mt-0.5 font-display text-xl font-bold text-blue-400 tabular-nums">
+                <div className="mt-0.5 font-display text-xl font-bold text-yellow-400 tabular-nums">
                   +{lastRunSummary?.coins ?? hud.runCoins}
                 </div>
               </div>
@@ -611,14 +611,14 @@ export function MetroSprintView({
 
             <div className="mt-3 flex items-center justify-between text-xs font-bold text-slate-300 tabular-nums">
               <span>All-Time Best: {progress.highScore.toLocaleString()}</span>
-              <span>Bank: {progress.coins.toLocaleString()} Coins</span>
+              <span className="text-amber-300">Bank: {progress.coins.toLocaleString()} Coins</span>
             </div>
 
             <div className="mt-5 flex flex-col sm:flex-row gap-2.5">
               <button
                 type="button"
                 onClick={handleStartRun}
-                className="flex-1 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 border-2 border-white shadow-[3px_3px_0px_0px_#000000] py-2.5 font-display text-sm font-bold uppercase text-white cursor-pointer"
+                className="flex-1 flex items-center justify-center gap-2 bg-cyan-400 hover:bg-cyan-300 border-2 border-black shadow-[3px_3px_0px_0px_#facc15] py-2.5 font-display text-sm font-bold uppercase text-black cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
                 Run Again
@@ -626,7 +626,7 @@ export function MetroSprintView({
               <button
                 type="button"
                 onClick={onOpenArmory}
-                className="flex-1 flex items-center justify-center gap-2 bg-white text-black hover:bg-blue-50 border-2 border-black shadow-[3px_3px_0px_0px_#2563eb] py-2.5 font-display text-sm font-bold uppercase cursor-pointer"
+                className="flex-1 flex items-center justify-center gap-2 bg-amber-400 text-black hover:bg-amber-300 border-2 border-black shadow-[3px_3px_0px_0px_#f97316] py-2.5 font-display text-sm font-bold uppercase cursor-pointer"
               >
                 <SlidersHorizontal className="w-4 h-4" />
                 Armory

@@ -106,6 +106,7 @@ export function createSkyDome(
 export function buildShowroomStage(
   scene: THREE.Scene,
   track: <T extends {dispose: () => void}>(item: T) => T,
+  accentHex = 0x06b6d4,
 ): void {
   const sky = createSkyDome('#0369a1', '#38bdf8', '#f0f9ff', track, 180);
   scene.add(sky);
@@ -174,7 +175,7 @@ export function buildShowroomStage(
 
   // Showroom Rear Glass Curtain Wall + Steel Columns
   const steelMat = track(
-    new THREE.MeshStandardMaterial({color: 0x0f172a, metalness: 0.82, roughness: 0.25}),
+    new THREE.MeshStandardMaterial({color: 0x1e293b, metalness: 0.72, roughness: 0.28}),
   );
   const glassMat = track(
     new THREE.MeshPhysicalMaterial({
@@ -198,7 +199,7 @@ export function buildShowroomStage(
   topHeader.position.set(0, 9.1, -8.2);
   scene.add(topHeader);
 
-  // Side accent wall with white/blue stripes
+  // Side accent wall with bright accent band
   const sideWall = new THREE.Mesh(
     track(new THREE.BoxGeometry(0.6, 9, 22)),
     track(new THREE.MeshStandardMaterial({color: 0xf8fafc, roughness: 0.4, metalness: 0.1})),
@@ -208,7 +209,7 @@ export function buildShowroomStage(
 
   const cobaltBand = new THREE.Mesh(
     track(new THREE.BoxGeometry(0.7, 0.45, 22)),
-    track(new THREE.MeshBasicMaterial({color: 0x2563eb})),
+    track(new THREE.MeshBasicMaterial({color: accentHex})),
   );
   cobaltBand.position.set(12.45, 1.4, -1);
   scene.add(cobaltBand);
@@ -216,14 +217,14 @@ export function buildShowroomStage(
   // Subtle floor turntable platform
   const turntable = new THREE.Mesh(
     track(new THREE.CylinderGeometry(2.55, 2.75, 0.1, 44)),
-    track(new THREE.MeshStandardMaterial({color: 0x0f172a, metalness: 0.75, roughness: 0.2})),
+    track(new THREE.MeshStandardMaterial({color: 0x1e293b, metalness: 0.65, roughness: 0.25})),
   );
   turntable.position.y = 0.05;
   scene.add(turntable);
 
   const ring = new THREE.Mesh(
     track(new THREE.RingGeometry(2.38, 2.52, 44)),
-    track(new THREE.MeshBasicMaterial({color: 0x2563eb, side: THREE.DoubleSide})),
+    track(new THREE.MeshBasicMaterial({color: accentHex, side: THREE.DoubleSide})),
   );
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.11;

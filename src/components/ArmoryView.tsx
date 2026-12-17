@@ -160,7 +160,15 @@ export function ArmoryView({
       return item;
     };
 
-    buildShowroomStage(scene, track);
+    const tabAccentHex =
+      tab === 'cars'
+        ? 0xf97316
+        : tab === 'weapons'
+          ? 0x10b981
+          : tab === 'boards'
+            ? 0x06b6d4
+            : 0xf59e0b;
+    buildShowroomStage(scene, track, tabAccentHex);
 
     scene.add(new THREE.HemisphereLight(0xf0f9ff, 0x94a3b8, 1.35));
     const keyLight = new THREE.DirectionalLight(0xfffbeb, 2.35);
@@ -371,40 +379,40 @@ export function ArmoryView({
   const isWeaponEquipped = progress.selectedWeaponId === previewWeapon.id;
 
   return (
-    <div className="w-full h-full flex flex-col overflow-hidden bg-[#060912] text-white">
+    <div className="w-full h-full flex flex-col overflow-hidden bg-[#100b1e] text-white">
       {/* Neo-Brutalist Sticky Header */}
-      <header className="shrink-0 z-20 bg-black border-b-2 border-white px-3 sm:px-6 py-2.5 [@media(max-height:500px)]:py-1.5">
+      <header className="shrink-0 z-20 bg-[#140e26] border-b-2 border-amber-400 px-3 sm:px-6 py-2.5 [@media(max-height:500px)]:py-1.5">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={onExit}
-              className="flex items-center gap-1.5 bg-white text-black border-2 border-black shadow-[3px_3px_0px_0px_#2563eb] active:translate-x-[2px] active:translate-y-[2px] px-3 py-1.5 text-xs font-extrabold uppercase tracking-wide cursor-pointer"
+              className="flex items-center gap-1.5 bg-white text-black border-2 border-black shadow-[3px_3px_0px_0px_#f59e0b] active:translate-x-[2px] active:translate-y-[2px] px-3 py-1.5 text-xs font-extrabold uppercase tracking-wide cursor-pointer"
             >
-              <ArrowLeft className="w-4 h-4 text-blue-600" />
+              <ArrowLeft className="w-4 h-4 text-amber-600" />
               <span>Hub</span>
             </button>
             <div>
               <h1 className="font-display text-base sm:text-xl font-bold uppercase tracking-wide text-white leading-none">
                 Cobalt Armory &amp; Garage
               </h1>
-              <p className="text-[11px] text-blue-300 hidden sm:block [@media(max-height:500px)]:hidden mt-0.5">
+              <p className="text-[11px] text-amber-300 hidden sm:block [@media(max-height:500px)]:hidden mt-0.5">
                 Tap any card to preview live in 3D · Drag turntable to inspect
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5 bg-[#0f172a] border-2 border-blue-500 shadow-[3px_3px_0px_0px_#ffffff] px-3 py-1.5 text-xs font-extrabold text-white tabular-nums">
-              <Coins className="w-3.5 h-3.5 text-blue-400" />
+            <div className="flex items-center gap-1.5 bg-amber-400 border-2 border-black shadow-[3px_3px_0px_0px_#ffffff] px-3 py-1.5 text-xs font-extrabold text-black tabular-nums">
+              <Coins className="w-3.5 h-3.5 text-black" />
               <span>{progress.coins.toLocaleString()}</span>
             </div>
             <button
               type="button"
               onClick={onLaunchRunner}
-              className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-500 border-2 border-white shadow-[3px_3px_0px_0px_#ffffff] active:translate-x-[2px] active:translate-y-[2px] px-3.5 py-1.5 text-xs font-extrabold uppercase text-white cursor-pointer"
+              className="flex items-center gap-1.5 bg-emerald-400 hover:bg-emerald-300 border-2 border-black shadow-[3px_3px_0px_0px_#facc15] active:translate-x-[2px] active:translate-y-[2px] px-3.5 py-1.5 text-xs font-extrabold uppercase text-black cursor-pointer"
             >
-              <Play className="w-3.5 h-3.5 fill-white" />
+              <Play className="w-3.5 h-3.5 fill-black" />
               <span className="hidden sm:inline">Deploy Runner</span>
               <span className="sm:hidden">Play</span>
             </button>
@@ -415,7 +423,17 @@ export function ArmoryView({
       {/* Main Responsive Split Grid (Handles Mobile Portrait, Mobile Landscape side-by-side, and Desktop!) */}
       <main className="flex-1 min-h-0 max-w-7xl w-full mx-auto px-3 sm:px-6 py-3 sm:py-5 [@media(max-height:500px)]:py-2 grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-5 overflow-y-auto md:overflow-hidden">
         {/* Left: Live 3D Bright Coastal Showroom Viewport */}
-        <section className="md:col-span-5 flex flex-col bg-black border-2 border-white shadow-[5px_5px_0px_0px_#2563eb] overflow-hidden shrink-0 md:h-full">
+        <section
+          className={`md:col-span-5 flex flex-col bg-[#140e26] border-2 border-white overflow-hidden shrink-0 md:h-full ${
+            tab === 'cars'
+              ? 'shadow-[5px_5px_0px_0px_#f97316]'
+              : tab === 'weapons'
+                ? 'shadow-[5px_5px_0px_0px_#10b981]'
+                : tab === 'boards'
+                  ? 'shadow-[5px_5px_0px_0px_#06b6d4]'
+                  : 'shadow-[5px_5px_0px_0px_#f59e0b]'
+          }`}
+        >
           <div
             ref={stageRef}
             onPointerDown={(e) => {
@@ -437,8 +455,8 @@ export function ArmoryView({
           >
             {/* Overlay Controls on Showroom */}
             <div className="pointer-events-none absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
-              <div className="bg-black border-2 border-white px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white flex items-center gap-1.5">
-                <RotateCw className="w-3 h-3 text-blue-400" />
+              <div className="bg-[#140e26] border-2 border-amber-400 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white flex items-center gap-1.5">
+                <RotateCw className="w-3 h-3 text-amber-300" />
                 Drag 360° Preview
               </div>
 
@@ -448,8 +466,8 @@ export function ArmoryView({
                   onClick={() => setTestNitro((prev) => !prev)}
                   className={`pointer-events-auto flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-extrabold uppercase border-2 cursor-pointer transition-colors ${
                     testNitro
-                      ? 'bg-orange-500 border-white text-black shadow-[2px_2px_0px_0px_#ffffff]'
-                      : 'bg-black border-white text-white'
+                      ? 'bg-orange-500 border-black text-black shadow-[2px_2px_0px_0px_#facc15]'
+                      : 'bg-[#140e26] border-orange-400 text-orange-300'
                   }`}
                 >
                   <Flame className="w-3.5 h-3.5" />
@@ -460,10 +478,20 @@ export function ArmoryView({
           </div>
 
           {/* Previewed Item Spec & Unlock / Equip Action Bar */}
-          <div className="p-3 sm:p-4 border-t-2 border-white bg-black flex flex-col gap-2.5">
+          <div className="p-3 sm:p-4 border-t-2 border-white bg-[#140e26] flex flex-col gap-2.5">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <div className="text-[10px] font-extrabold uppercase tracking-wider text-blue-400">
+                <div
+                  className={`text-[10px] font-extrabold uppercase tracking-wider ${
+                    tab === 'cars'
+                      ? 'text-orange-400'
+                      : tab === 'weapons'
+                        ? 'text-emerald-400'
+                        : tab === 'boards'
+                          ? 'text-cyan-400'
+                          : 'text-amber-300'
+                  }`}
+                >
                   {tab === 'cars'
                     ? previewCar.category
                     : tab === 'weapons'
@@ -489,8 +517,8 @@ export function ArmoryView({
                   onClick={() => onSelectOrBuySkin(previewSkin.id)}
                   className={`shrink-0 px-3.5 py-2 text-xs font-extrabold uppercase border-2 cursor-pointer ${
                     isSkinEquipped
-                      ? 'bg-white text-black border-black'
-                      : 'bg-blue-600 hover:bg-blue-500 text-white border-white shadow-[3px_3px_0px_0px_#ffffff]'
+                      ? 'bg-emerald-400 text-black border-black'
+                      : 'bg-amber-400 hover:bg-amber-300 text-black border-black shadow-[3px_3px_0px_0px_#ec4899]'
                   }`}
                 >
                   {isSkinEquipped
@@ -507,8 +535,8 @@ export function ArmoryView({
                   onClick={() => onSelectOrBuyCar(previewCar.id)}
                   className={`shrink-0 px-3.5 py-2 text-xs font-extrabold uppercase border-2 cursor-pointer ${
                     isCarEquipped
-                      ? 'bg-white text-black border-black'
-                      : 'bg-blue-600 hover:bg-blue-500 text-white border-white shadow-[3px_3px_0px_0px_#ffffff]'
+                      ? 'bg-emerald-400 text-black border-black'
+                      : 'bg-orange-500 hover:bg-orange-400 text-black border-black shadow-[3px_3px_0px_0px_#facc15]'
                   }`}
                 >
                   {isCarEquipped
@@ -525,8 +553,8 @@ export function ArmoryView({
                   onClick={() => onSelectWeapon(previewWeapon.id)}
                   className={`shrink-0 px-3.5 py-2 text-xs font-extrabold uppercase border-2 cursor-pointer ${
                     isWeaponEquipped
-                      ? 'bg-white text-black border-black'
-                      : 'bg-blue-600 hover:bg-blue-500 text-white border-white shadow-[3px_3px_0px_0px_#ffffff]'
+                      ? 'bg-amber-300 text-black border-black'
+                      : 'bg-emerald-400 hover:bg-emerald-300 text-black border-black shadow-[3px_3px_0px_0px_#facc15]'
                   }`}
                 >
                   {isWeaponEquipped ? 'Equipped' : 'Equip Primary'}
@@ -539,8 +567,8 @@ export function ArmoryView({
                   onClick={() => onSelectOrBuyBoard(previewBoard.id)}
                   className={`shrink-0 px-3.5 py-2 text-xs font-extrabold uppercase border-2 cursor-pointer ${
                     isBoardEquipped
-                      ? 'bg-white text-black border-black'
-                      : 'bg-blue-600 hover:bg-blue-500 text-white border-white shadow-[3px_3px_0px_0px_#ffffff]'
+                      ? 'bg-emerald-400 text-black border-black'
+                      : 'bg-cyan-400 hover:bg-cyan-300 text-black border-black shadow-[3px_3px_0px_0px_#facc15]'
                   }`}
                 >
                   {isBoardEquipped
@@ -568,12 +596,12 @@ export function ArmoryView({
 
         {/* Right: Category Tabs & Neo-Brutalist Loadout Grid */}
         <section className="md:col-span-7 flex flex-col gap-3 min-h-0 md:h-full">
-          <div className="shrink-0 grid grid-cols-2 sm:grid-cols-4 gap-2 bg-black border-2 border-white p-1.5 shadow-[4px_4px_0px_0px_#2563eb]">
+          <div className="shrink-0 grid grid-cols-2 sm:grid-cols-4 gap-2 bg-[#140e26] border-2 border-white p-1.5 shadow-[4px_4px_0px_0px_#ec4899]">
             {[
-              {id: 'runners', label: '3D Runners', icon: UserCheck},
-              {id: 'cars', label: 'Cars & Tank', icon: Car},
-              {id: 'weapons', label: 'FPS Rifles', icon: Crosshair},
-              {id: 'boards', label: 'Boards & Tech', icon: Shield},
+              {id: 'runners', label: '3D Runners', icon: UserCheck, activeCls: 'bg-amber-400 text-black border-black shadow-[2px_2px_0px_0px_#ec4899]'},
+              {id: 'cars', label: 'Cars & Tank', icon: Car, activeCls: 'bg-orange-500 text-black border-black shadow-[2px_2px_0px_0px_#facc15]'},
+              {id: 'weapons', label: 'FPS Rifles', icon: Crosshair, activeCls: 'bg-emerald-400 text-black border-black shadow-[2px_2px_0px_0px_#facc15]'},
+              {id: 'boards', label: 'Boards & Tech', icon: Shield, activeCls: 'bg-cyan-400 text-black border-black shadow-[2px_2px_0px_0px_#facc15]'},
             ].map((item) => {
               const Icon = item.icon;
               const active = tab === item.id;
@@ -584,8 +612,8 @@ export function ArmoryView({
                   onClick={() => setTab(item.id as ArmoryTab)}
                   className={`flex items-center justify-center gap-1.5 py-2 px-2 text-xs font-extrabold uppercase border-2 transition-transform cursor-pointer ${
                     active
-                      ? 'bg-blue-600 text-white border-white shadow-[2px_2px_0px_0px_#ffffff]'
-                      : 'bg-[#0f172a] text-slate-200 border-transparent hover:border-blue-400'
+                      ? item.activeCls
+                      : 'bg-[#1d1436] text-slate-200 border-transparent hover:border-amber-300'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -609,14 +637,14 @@ export function ArmoryView({
                       onClick={() => setPreviewSkinId(skin.id)}
                       className={`p-3.5 text-left border-2 transition-transform cursor-pointer ${
                         previewing
-                          ? 'bg-white text-black border-black shadow-[5px_5px_0px_0px_#2563eb]'
-                          : 'bg-[#0b1120] text-white border-white/80 hover:border-blue-400 shadow-[4px_4px_0px_0px_#000000]'
+                          ? 'bg-amber-300 text-black border-black shadow-[5px_5px_0px_0px_#ec4899]'
+                          : 'bg-[#18112b] text-white border-amber-400/50 hover:border-amber-300 shadow-[4px_4px_0px_0px_#000000]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span
                           className={`text-[10px] font-extrabold uppercase tracking-wider ${
-                            previewing ? 'text-blue-600' : 'text-blue-400'
+                            previewing ? 'text-pink-700' : 'text-amber-300'
                           }`}
                         >
                           {skin.faction}
@@ -637,7 +665,7 @@ export function ArmoryView({
                       </div>
                       <div
                         className={`text-xs font-medium ${
-                          previewing ? 'text-slate-700' : 'text-slate-300'
+                          previewing ? 'text-black/75' : 'text-slate-300'
                         }`}
                       >
                         {skin.title}
@@ -646,7 +674,7 @@ export function ArmoryView({
                       <div className="mt-3 flex items-center justify-between gap-2">
                         <span
                           className={`text-[10px] font-extrabold uppercase ${
-                            previewing ? 'text-blue-600' : 'text-slate-400'
+                            previewing ? 'text-pink-700' : 'text-slate-400'
                           }`}
                         >
                           {previewing ? '● Previewing 3D' : 'Tap to Preview'}
@@ -661,11 +689,11 @@ export function ArmoryView({
                           }}
                           className={`px-3 py-1.5 text-[11px] font-extrabold uppercase border-2 cursor-pointer ${
                             selected
-                              ? 'bg-black text-white border-black'
+                              ? 'bg-emerald-400 text-black border-black'
                               : unlocked
-                                ? 'bg-blue-600 text-white border-black hover:bg-blue-500'
+                                ? 'bg-amber-400 text-black border-black hover:bg-amber-300'
                                 : canBuy
-                                  ? 'bg-blue-600 text-white border-black hover:bg-blue-500'
+                                  ? 'bg-pink-500 text-black border-black hover:bg-pink-400'
                                   : 'bg-slate-800 text-slate-400 border-slate-600'
                           }`}
                         >
@@ -701,14 +729,14 @@ export function ArmoryView({
                       onClick={() => setPreviewCarId(car.id)}
                       className={`p-3.5 text-left border-2 transition-transform cursor-pointer ${
                         previewing
-                          ? 'bg-white text-black border-black shadow-[5px_5px_0px_0px_#2563eb]'
-                          : 'bg-[#0b1120] text-white border-white/80 hover:border-blue-400 shadow-[4px_4px_0px_0px_#000000]'
+                          ? 'bg-orange-400 text-black border-black shadow-[5px_5px_0px_0px_#facc15]'
+                          : 'bg-[#1f1210] text-white border-orange-400/50 hover:border-orange-300 shadow-[4px_4px_0px_0px_#000000]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span
                           className={`text-[10px] font-extrabold uppercase tracking-wider ${
-                            previewing ? 'text-blue-600' : 'text-blue-400'
+                            previewing ? 'text-black/80' : 'text-orange-300'
                           }`}
                         >
                           {car.category}
@@ -724,7 +752,7 @@ export function ArmoryView({
                       {car.modelId === 'tank' && (
                         <div
                           className={`text-[11px] font-bold ${
-                            previewing ? 'text-blue-700' : 'text-sky-300'
+                            previewing ? 'text-red-900' : 'text-amber-300'
                           }`}
                         >
                           120mm Turret · Heavy Ram Armor
@@ -734,7 +762,7 @@ export function ArmoryView({
                       <div className="mt-3 flex items-center justify-between gap-2">
                         <span
                           className={`text-[10px] font-extrabold uppercase ${
-                            previewing ? 'text-blue-600' : 'text-slate-400'
+                            previewing ? 'text-black' : 'text-slate-400'
                           }`}
                         >
                           {previewing ? '● Previewing 3D' : 'Tap to Preview'}
@@ -749,9 +777,9 @@ export function ArmoryView({
                           }}
                           className={`px-3 py-1.5 text-[11px] font-extrabold uppercase border-2 cursor-pointer ${
                             selected
-                              ? 'bg-black text-white border-black'
+                              ? 'bg-emerald-400 text-black border-black'
                               : unlocked || canBuy
-                                ? 'bg-blue-600 text-white border-black hover:bg-blue-500'
+                                ? 'bg-amber-300 text-black border-black hover:bg-amber-200'
                                 : 'bg-slate-800 text-slate-400 border-slate-600'
                           }`}
                         >
@@ -788,15 +816,15 @@ export function ArmoryView({
                       onClick={() => setPreviewWeaponId(weapon.id)}
                       className={`p-4 border-2 transition-colors cursor-pointer ${
                         previewing
-                          ? 'bg-white text-black border-black shadow-[5px_5px_0px_0px_#2563eb]'
-                          : 'bg-[#0b1120] text-white border-white/80 hover:border-blue-400 shadow-[4px_4px_0px_0px_#000000]'
+                          ? 'bg-emerald-300 text-black border-black shadow-[5px_5px_0px_0px_#facc15]'
+                          : 'bg-[#0b1b16] text-white border-emerald-400/50 hover:border-emerald-300 shadow-[4px_4px_0px_0px_#000000]'
                       }`}
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
                           <div
                             className={`text-[10px] font-extrabold uppercase ${
-                              previewing ? 'text-blue-600' : 'text-blue-400'
+                              previewing ? 'text-emerald-950' : 'text-emerald-300'
                             }`}
                           >
                             {weapon.role} · Tier {lvl}/{MAX_UPGRADE_LEVEL}
@@ -806,7 +834,7 @@ export function ArmoryView({
                           </div>
                           <p
                             className={`mt-1 text-xs ${
-                              previewing ? 'text-slate-700' : 'text-slate-300'
+                              previewing ? 'text-black/80' : 'text-slate-300'
                             }`}
                           >
                             {weapon.description}
@@ -828,8 +856,8 @@ export function ArmoryView({
                             }}
                             className={`py-2 px-3 text-xs font-extrabold uppercase border-2 cursor-pointer ${
                               selected
-                                ? 'bg-black text-white border-black'
-                                : 'bg-blue-600 hover:bg-blue-500 text-white border-black shadow-[2px_2px_0px_0px_#000000]'
+                                ? 'bg-amber-300 text-black border-black'
+                                : 'bg-emerald-400 hover:bg-emerald-300 text-black border-black shadow-[2px_2px_0px_0px_#000000]'
                             }`}
                           >
                             {selected ? 'Primary Equipped' : 'Equip Primary'}
@@ -841,7 +869,7 @@ export function ArmoryView({
                               e.stopPropagation();
                               onUpgradeWeapon(weapon.id);
                             }}
-                            className="bg-black text-white border-2 border-white hover:border-blue-400 disabled:opacity-45 py-1.5 px-3 text-[11px] font-extrabold uppercase cursor-pointer disabled:cursor-not-allowed tabular-nums"
+                            className="bg-[#140e26] text-amber-300 border-2 border-amber-400 hover:bg-amber-400 hover:text-black disabled:opacity-45 py-1.5 px-3 text-[11px] font-extrabold uppercase cursor-pointer disabled:cursor-not-allowed tabular-nums"
                           >
                             {lvl >= MAX_UPGRADE_LEVEL
                               ? 'Max Barrel'
@@ -857,9 +885,9 @@ export function ArmoryView({
 
             {tab === 'boards' && (
               <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-3 bg-white text-black border-2 border-black shadow-[4px_4px_0px_0px_#2563eb] p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-cyan-300 text-black border-2 border-black shadow-[4px_4px_0px_0px_#facc15] p-3.5">
                   <div>
-                    <div className="text-[11px] font-extrabold uppercase text-blue-700">
+                    <div className="text-[11px] font-extrabold uppercase text-cyan-950">
                       Hoverboard Stockpile: {progress.hoverboards}
                     </div>
                     <div className="font-display text-base font-bold uppercase">
@@ -870,7 +898,7 @@ export function ArmoryView({
                     type="button"
                     disabled={progress.coins < HOVERBOARD_PACK_COST}
                     onClick={onBuyHoverboardPack}
-                    className="bg-blue-600 hover:bg-blue-500 disabled:bg-slate-400 text-white border-2 border-black shadow-[3px_3px_0px_0px_#000000] px-4 py-2 text-xs font-extrabold uppercase cursor-pointer disabled:cursor-not-allowed tabular-nums"
+                    className="bg-amber-400 hover:bg-amber-300 disabled:bg-slate-400 text-black border-2 border-black shadow-[3px_3px_0px_0px_#000000] px-4 py-2 text-xs font-extrabold uppercase cursor-pointer disabled:cursor-not-allowed tabular-nums"
                   >
                     Buy +1 Board ({HOVERBOARD_PACK_COST}c)
                   </button>
@@ -887,8 +915,8 @@ export function ArmoryView({
                         onClick={() => setPreviewBoardId(board.id)}
                         className={`p-3.5 text-left border-2 cursor-pointer ${
                           previewing
-                            ? 'bg-white text-black border-black shadow-[5px_5px_0px_0px_#2563eb]'
-                            : 'bg-[#0b1120] text-white border-white/80 hover:border-blue-400 shadow-[4px_4px_0px_0px_#000000]'
+                            ? 'bg-cyan-300 text-black border-black shadow-[5px_5px_0px_0px_#facc15]'
+                            : 'bg-[#0b1824] text-white border-cyan-400/50 hover:border-cyan-300 shadow-[4px_4px_0px_0px_#000000]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -903,7 +931,7 @@ export function ArmoryView({
                         <div className="mt-2.5 flex items-center justify-between gap-2">
                           <span
                             className={`text-[10px] font-extrabold uppercase ${
-                              previewing ? 'text-blue-600' : 'text-slate-400'
+                              previewing ? 'text-cyan-950' : 'text-slate-400'
                             }`}
                           >
                             {previewing ? '● Previewing 3D' : 'Tap to Preview'}
@@ -917,8 +945,8 @@ export function ArmoryView({
                             }}
                             className={`px-2.5 py-1 text-[11px] font-extrabold uppercase border-2 cursor-pointer tabular-nums ${
                               selected
-                                ? 'bg-black text-white border-black'
-                                : 'bg-blue-600 text-white border-black hover:bg-blue-500'
+                                ? 'bg-emerald-400 text-black border-black'
+                                : 'bg-amber-300 text-black border-black hover:bg-amber-200'
                             }`}
                           >
                             {selected ? 'Equipped' : unlocked ? 'Equip' : `${board.cost}c`}
@@ -938,11 +966,11 @@ export function ArmoryView({
                     return (
                       <div
                         key={type}
-                        className="flex items-center justify-between gap-3 bg-[#0b1120] border-2 border-white/80 shadow-[3px_3px_0px_0px_#000000] px-3.5 py-2.5"
+                        className="flex items-center justify-between gap-3 bg-[#0b1824] border-2 border-cyan-400/50 shadow-[3px_3px_0px_0px_#000000] px-3.5 py-2.5"
                       >
                         <div>
                           <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase text-white">
-                            <Sparkles className="w-3.5 h-3.5 text-blue-400" />
+                            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
                             <span>{meta.label}</span>
                           </div>
                           <div className="text-[11px] text-slate-300 tabular-nums">
@@ -953,7 +981,7 @@ export function ArmoryView({
                           type="button"
                           disabled={level >= MAX_UPGRADE_LEVEL || progress.coins < cost}
                           onClick={() => onUpgradePowerUp(type)}
-                          className="bg-white text-black border-2 border-black shadow-[2px_2px_0px_0px_#2563eb] hover:bg-blue-50 disabled:bg-slate-700 disabled:text-slate-400 px-3 py-1.5 text-xs font-extrabold uppercase cursor-pointer disabled:cursor-not-allowed tabular-nums"
+                          className="bg-amber-300 text-black border-2 border-black shadow-[2px_2px_0px_0px_#06b6d4] hover:bg-amber-200 disabled:bg-slate-700 disabled:text-slate-400 px-3 py-1.5 text-xs font-extrabold uppercase cursor-pointer disabled:cursor-not-allowed tabular-nums"
                         >
                           {level >= MAX_UPGRADE_LEVEL ? 'Maxed' : `Upgrade · ${cost}c`}
                         </button>

@@ -29,15 +29,17 @@ export function StoryCodexModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-2.5 sm:p-5">
-      <div className="w-full max-w-4xl max-h-[94vh] overflow-y-auto bg-[#070b14] border-2 border-white shadow-[6px_6px_0px_0px_#2563eb] p-4 sm:p-6">
-        <div className="flex items-start justify-between gap-3 pb-3.5 border-b-2 border-white/20">
+      <div className="w-full max-w-4xl max-h-[94vh] overflow-y-auto bg-[#130d24] border-2 border-violet-400 shadow-[6px_6px_0px_0px_#ec4899] p-4 sm:p-6">
+        <div className="flex items-start justify-between gap-3 pb-3.5 border-b-2 border-violet-400/25">
           <div className="flex items-center gap-2.5">
-            <BookOpen className="w-5 h-5 text-blue-400" />
+            <div className="bg-violet-500 border-2 border-black p-1.5 shadow-[2px_2px_0px_0px_#facc15]">
+              <BookOpen className="w-5 h-5 text-white" />
+            </div>
             <div>
               <h2 className="font-display text-lg sm:text-xl font-bold uppercase text-white">
                 Protocol: Cobalt Zero — Campaign Dossier
               </h2>
-              <p className="text-xs font-bold text-blue-300 tabular-nums">
+              <p className="text-xs font-bold text-amber-300 tabular-nums">
                 {unlockedCount}/{STORY_CHAPTERS.length} Acts Decrypted across the 3D Suite
               </p>
             </div>
@@ -47,7 +49,7 @@ export function StoryCodexModal({
             type="button"
             onClick={onClose}
             aria-label="Close Story Codex"
-            className="bg-white text-black hover:bg-blue-50 border-2 border-black shadow-[3px_3px_0px_0px_#2563eb] p-2 cursor-pointer"
+            className="bg-rose-400 text-black hover:bg-rose-300 border-2 border-black shadow-[3px_3px_0px_0px_#facc15] p-2 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -66,20 +68,20 @@ export function StoryCodexModal({
                   onClick={() => setActiveId(ch.id)}
                   className={`w-full p-3 text-left border-2 transition-colors cursor-pointer ${
                     selected
-                      ? 'bg-white text-black border-black shadow-[4px_4px_0px_0px_#2563eb]'
-                      : 'bg-[#0b1120] text-white border-white/70 hover:border-blue-400 shadow-[3px_3px_0px_0px_#000000]'
+                      ? 'bg-amber-300 text-black border-black shadow-[4px_4px_0px_0px_#a855f7]'
+                      : 'bg-[#1c1233] text-white border-violet-400/50 hover:border-amber-300 shadow-[3px_3px_0px_0px_#000000]'
                   }`}
                 >
                   <div className="flex items-center justify-between text-[11px] font-extrabold uppercase">
                     <span
                       className={
-                        selected ? 'text-blue-700' : unlocked ? 'text-blue-400' : 'text-slate-500'
+                        selected ? 'text-violet-900' : unlocked ? 'text-amber-300' : 'text-slate-500'
                       }
                     >
                       {ch.chapterNumber}
                     </span>
                     {unlocked ? (
-                      <Unlock className={`w-3.5 h-3.5 ${selected ? 'text-black' : 'text-sky-400'}`} />
+                      <Unlock className={`w-3.5 h-3.5 ${selected ? 'text-black' : 'text-emerald-400'}`} />
                     ) : (
                       <Lock className="w-3.5 h-3.5 text-slate-500" />
                     )}
@@ -89,7 +91,7 @@ export function StoryCodexModal({
                   </div>
                   <div
                     className={`text-[11px] truncate ${
-                      selected ? 'text-slate-700' : 'text-slate-400'
+                      selected ? 'text-black/75' : 'text-violet-200/75'
                     }`}
                   >
                     {ch.operationTag}
@@ -100,9 +102,9 @@ export function StoryCodexModal({
           </div>
 
           {/* Active Chapter Details */}
-          <div className="md:col-span-7 bg-[#0b1120] border-2 border-white shadow-[4px_4px_0px_0px_#000000] p-4 sm:p-5 flex flex-col justify-between">
+          <div className="md:col-span-7 bg-[#1a102e] border-2 border-violet-400 shadow-[4px_4px_0px_0px_#facc15] p-4 sm:p-5 flex flex-col justify-between">
             <div>
-              <div className="text-xs font-extrabold uppercase text-blue-400">
+              <div className="text-xs font-extrabold uppercase text-pink-400">
                 {activeChapter.chapterNumber} · {activeChapter.operationTag}
               </div>
               <h3 className="mt-1 font-display text-xl sm:text-2xl font-bold uppercase text-white">
@@ -115,16 +117,16 @@ export function StoryCodexModal({
                     {activeChapter.summary}
                   </p>
 
-                  <div className="mt-4 bg-black border-2 border-blue-500 shadow-[3px_3px_0px_0px_#2563eb] p-3.5">
+                  <div className="mt-4 bg-[#10091e] border-2 border-amber-400 shadow-[3px_3px_0px_0px_#a855f7] p-3.5">
                     <div className="flex items-center justify-between gap-2 mb-2">
-                      <span className="flex items-center gap-1.5 text-xs font-extrabold uppercase text-blue-400">
+                      <span className="flex items-center gap-1.5 text-xs font-extrabold uppercase text-amber-300">
                         <Radio className="w-3.5 h-3.5" />
                         Intercepted Telemetry Log
                       </span>
                       <button
                         type="button"
                         onClick={handlePlayTransmission}
-                        className="bg-blue-600 hover:bg-blue-500 border-2 border-white px-2.5 py-1 text-[11px] font-extrabold uppercase text-white cursor-pointer"
+                        className="bg-pink-500 hover:bg-pink-400 border-2 border-black px-2.5 py-1 text-[11px] font-extrabold uppercase text-black cursor-pointer"
                       >
                         Play Signal
                       </button>
@@ -135,8 +137,8 @@ export function StoryCodexModal({
                   </div>
                 </>
               ) : (
-                <div className="mt-5 bg-black border-2 border-white/50 p-6 text-center">
-                  <Lock className="w-8 h-8 text-slate-400 mx-auto" />
+                <div className="mt-5 bg-[#10091e] border-2 border-violet-400/50 p-6 text-center">
+                  <Lock className="w-8 h-8 text-amber-300 mx-auto" />
                   <div className="mt-2 font-display text-base font-bold uppercase text-white">
                     Encrypted Field Act
                   </div>
@@ -147,8 +149,8 @@ export function StoryCodexModal({
               )}
             </div>
 
-            <div className="mt-5 pt-3.5 border-t-2 border-white/15 flex flex-wrap items-center justify-between gap-3">
-              <span className="text-[11px] font-bold text-slate-300">
+            <div className="mt-5 pt-3.5 border-t-2 border-violet-400/20 flex flex-wrap items-center justify-between gap-3">
+              <span className="text-[11px] font-bold text-amber-200">
                 {activeUnlocked
                   ? 'Signal Verified · Ready to deploy'
                   : activeChapter.unlockRequirementLabel}
@@ -159,7 +161,7 @@ export function StoryCodexModal({
                   onClose();
                   onLaunchGame(activeChapter.linkedGame);
                 }}
-                className="flex items-center gap-2 bg-white text-black hover:bg-blue-50 border-2 border-black shadow-[3px_3px_0px_0px_#2563eb] px-4 py-2 text-xs font-extrabold uppercase cursor-pointer"
+                className="flex items-center gap-2 bg-emerald-400 text-black hover:bg-emerald-300 border-2 border-black shadow-[3px_3px_0px_0px_#facc15] px-4 py-2 text-xs font-extrabold uppercase cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5 fill-black" />
                 Deploy Mission

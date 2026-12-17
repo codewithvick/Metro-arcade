@@ -419,8 +419,8 @@ export function CircuitRace3D({
         innerCurbGeo,
         track(
           new THREE.MeshStandardMaterial({
-            color: 0x2563eb,
-            emissive: 0x1d4ed8,
+            color: 0x10b981,
+            emissive: 0x059669,
             emissiveIntensity: 0.35,
             roughness: 0.4,
           }),
@@ -460,7 +460,7 @@ export function CircuitRace3D({
       gantryGroup.add(col);
     }
     const signBannerTex = track(
-      createRoadSignTexture(`${loc.name} GP  ·  START / FINISH`, '#38bdf8'),
+      createRoadSignTexture(`${loc.name} GP  ·  START / FINISH`, '#10b981'),
     );
     const headerBeam = new THREE.Mesh(
       track(new THREE.BoxGeometry(TRACK_HALF_WIDTH * 2 + 2.2, 2.3, 0.95)),
@@ -495,7 +495,7 @@ export function CircuitRace3D({
         new THREE.MeshStandardMaterial({color: 0x0b1120, metalness: 0.45, roughness: 0.6}),
       );
       const seatBlueMat = track(
-        new THREE.MeshStandardMaterial({color: 0x2563eb, roughness: 0.45}),
+        new THREE.MeshStandardMaterial({color: 0x10b981, roughness: 0.45}),
       );
       const whiteTrimMat = track(
         new THREE.MeshStandardMaterial({color: 0xf8fafc, roughness: 0.35}),
@@ -1008,16 +1008,16 @@ export function CircuitRace3D({
           <button
             type="button"
             onClick={onExit}
-            className="flex items-center gap-1.5 bg-white text-black border-2 border-black shadow-[3px_3px_0px_0px_#2563eb] active:translate-x-[2px] active:translate-y-[2px] px-3 py-1.5 text-xs font-extrabold uppercase cursor-pointer"
+            className="flex items-center gap-1.5 bg-white text-black border-2 border-black shadow-[3px_3px_0px_0px_#10b981] active:translate-x-[2px] active:translate-y-[2px] px-3 py-1.5 text-xs font-extrabold uppercase cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4 text-blue-600" />
+            <ArrowLeft className="w-4 h-4 text-emerald-600" />
             <span className="hidden sm:inline">Showroom</span>
             <span className="sm:hidden">Hub</span>
           </button>
 
           {/* Top-Left Live Oval Circuit Minimap */}
           {phase === 'playing' && (
-            <div className="w-24 h-16 sm:w-32 sm:h-20 [@media(max-height:500px)]:w-22 [@media(max-height:500px)]:h-14 bg-black border-2 border-white shadow-[3px_3px_0px_0px_#2563eb] overflow-hidden p-1">
+            <div className="w-24 h-16 sm:w-32 sm:h-20 [@media(max-height:500px)]:w-22 [@media(max-height:500px)]:h-14 bg-[#071510] border-2 border-emerald-400 shadow-[3px_3px_0px_0px_#facc15] overflow-hidden p-1">
               <svg viewBox="0 0 120 76" className="w-full h-full">
                 <rect
                   x="16"
@@ -1026,17 +1026,17 @@ export function CircuitRace3D({
                   height="48"
                   rx="24"
                   fill="none"
-                  stroke="rgba(255,255,255,0.45)"
+                  stroke="rgba(16,185,129,0.45)"
                   strokeWidth="6"
                 />
                 {hud.rivalDots.map((dot, idx) => (
-                  <circle key={idx} cx={dot.mx} cy={dot.my} r="3.4" fill="#ef4444" />
+                  <circle key={idx} cx={dot.mx} cy={dot.my} r="3.4" fill="#f97316" />
                 ))}
                 <circle
                   cx={hud.playerDot.mx}
                   cy={hud.playerDot.my}
                   r="4.2"
-                  fill={hud.nitroActive ? '#f97316' : '#38bdf8'}
+                  fill={hud.nitroActive ? '#f97316' : '#facc15'}
                   stroke="#ffffff"
                   strokeWidth="1.2"
                 />
@@ -1053,46 +1053,46 @@ export function CircuitRace3D({
                 <path
                   d="M 18 64 A 82 82 0 0 1 162 64"
                   fill="none"
-                  stroke="#060912"
+                  stroke="#071510"
                   strokeWidth="13"
                   strokeLinecap="butt"
                 />
                 <path
                   d="M 18 64 A 82 82 0 0 1 162 64"
                   fill="none"
-                  stroke={hud.nitroActive ? '#f97316' : '#38bdf8'}
+                  stroke={hud.nitroActive ? '#f97316' : '#10b981'}
                   strokeWidth="9"
                   strokeLinecap="butt"
                   strokeDasharray={arcLen}
                   strokeDashoffset={arcOffset}
                 />
               </svg>
-              <div className="relative flex items-baseline gap-1 bg-black px-2.5 py-0.5 border-2 border-white shadow-[2px_2px_0px_0px_#2563eb]">
+              <div className="relative flex items-baseline gap-1 bg-[#071510] px-2.5 py-0.5 border-2 border-emerald-400 shadow-[2px_2px_0px_0px_#facc15]">
                 <span className="font-display text-lg sm:text-2xl [@media(max-height:500px)]:text-base font-bold text-white tabular-nums leading-none">
                   {hud.speedKmh}
                 </span>
-                <span className="text-[9px] font-extrabold text-blue-300">KM/H</span>
+                <span className="text-[9px] font-extrabold text-amber-300">KM/H</span>
               </div>
             </div>
-            <div className="w-28 sm:w-36 h-2 bg-black border-2 border-white overflow-hidden">
+            <div className="w-28 sm:w-36 h-2 bg-black border-2 border-emerald-400 overflow-hidden">
               <div
-                className={`h-full transition-all ${hud.nitroActive ? 'bg-orange-500' : 'bg-blue-500'}`}
+                className={`h-full transition-all ${hud.nitroActive ? 'bg-orange-500' : 'bg-emerald-400'}`}
                 style={{width: `${hud.nitro}%`}}
               />
             </div>
           </div>
         )}
 
-        <div className="pointer-events-auto flex items-center gap-2 sm:gap-3 bg-black border-2 border-white shadow-[3px_3px_0px_0px_#2563eb] px-3 py-1.5 text-xs font-extrabold tabular-nums">
-          <span className="flex items-center gap-1 text-blue-400">
+        <div className="pointer-events-auto flex items-center gap-2 sm:gap-3 bg-[#071510] border-2 border-emerald-400 shadow-[3px_3px_0px_0px_#facc15] px-3 py-1.5 text-xs font-extrabold tabular-nums">
+          <span className="flex items-center gap-1 text-emerald-400">
             <Flag className="w-3.5 h-3.5" />
             LAP {hud.lap}/{TOTAL_LAPS}
           </span>
           <span className="text-white/30">|</span>
-          <span className="text-white">POS {hud.position}/4</span>
+          <span className="text-amber-300">POS {hud.position}/4</span>
           <span className="hidden sm:inline text-white/30">|</span>
           <span className="hidden sm:flex items-center gap-1 text-white">
-            <Trophy className="w-3.5 h-3.5 text-blue-400" />
+            <Trophy className="w-3.5 h-3.5 text-amber-400" />
             {bestScore.toLocaleString()}
           </span>
         </div>
@@ -1100,11 +1100,11 @@ export function CircuitRace3D({
 
       {/* Stage Intro Banner */}
       {phase === 'playing' && hud.introBanner && (
-        <div className="pointer-events-none fixed top-24 sm:top-28 [@media(max-height:500px)]:top-16 left-1/2 -translate-x-1/2 z-20 bg-black border-2 border-white shadow-[5px_5px_0px_0px_#2563eb] px-5 py-2 text-center">
+        <div className="pointer-events-none fixed top-24 sm:top-28 [@media(max-height:500px)]:top-16 left-1/2 -translate-x-1/2 z-20 bg-[#071510] border-2 border-emerald-400 shadow-[5px_5px_0px_0px_#facc15] px-5 py-2 text-center">
           <div className="font-display text-base sm:text-xl font-bold uppercase tracking-wider text-white">
             {activeLocation.name} CIRCUIT
           </div>
-          <div className="text-[10px] sm:text-[11px] font-extrabold uppercase text-blue-300">
+          <div className="text-[10px] sm:text-[11px] font-extrabold uppercase text-emerald-300">
             {activeLocation.subtitle}
           </div>
         </div>
@@ -1119,7 +1119,7 @@ export function CircuitRace3D({
               onPointerDown={() => (keysRef.current.left = true)}
               onPointerUp={() => (keysRef.current.left = false)}
               onPointerLeave={() => (keysRef.current.left = false)}
-              className="w-14 h-12 sm:h-14 [@media(max-height:500px)]:w-12 [@media(max-height:500px)]:h-11 bg-black hover:bg-[#0f172a] border-2 border-white shadow-[3px_3px_0px_0px_#2563eb] text-lg font-bold text-white active:bg-blue-600 cursor-pointer"
+              className="w-14 h-12 sm:h-14 [@media(max-height:500px)]:w-12 [@media(max-height:500px)]:h-11 bg-[#071510] hover:bg-emerald-950 border-2 border-emerald-400 shadow-[3px_3px_0px_0px_#facc15] text-lg font-bold text-white active:bg-emerald-500 active:text-black cursor-pointer"
             >
               ◀
             </button>
@@ -1128,7 +1128,7 @@ export function CircuitRace3D({
               onPointerDown={() => (keysRef.current.right = true)}
               onPointerUp={() => (keysRef.current.right = false)}
               onPointerLeave={() => (keysRef.current.right = false)}
-              className="w-14 h-12 sm:h-14 [@media(max-height:500px)]:w-12 [@media(max-height:500px)]:h-11 bg-black hover:bg-[#0f172a] border-2 border-white shadow-[3px_3px_0px_0px_#2563eb] text-lg font-bold text-white active:bg-blue-600 cursor-pointer"
+              className="w-14 h-12 sm:h-14 [@media(max-height:500px)]:w-12 [@media(max-height:500px)]:h-11 bg-[#071510] hover:bg-emerald-950 border-2 border-emerald-400 shadow-[3px_3px_0px_0px_#facc15] text-lg font-bold text-white active:bg-emerald-500 active:text-black cursor-pointer"
             >
               ▶
             </button>
@@ -1141,8 +1141,8 @@ export function CircuitRace3D({
             onPointerLeave={() => (keysRef.current.boost = false)}
             className={`pointer-events-auto flex items-center gap-2 px-4 sm:px-5 h-12 sm:h-14 [@media(max-height:500px)]:h-11 border-2 font-display text-xs sm:text-sm font-extrabold uppercase tracking-wide cursor-pointer ${
               hud.nitroActive
-                ? 'bg-orange-500 text-black border-white shadow-[4px_4px_0px_0px_#ffffff]'
-                : 'bg-blue-600 hover:bg-blue-500 text-white border-white shadow-[4px_4px_0px_0px_#000000]'
+                ? 'bg-orange-500 text-black border-white shadow-[4px_4px_0px_0px_#facc15]'
+                : 'bg-emerald-400 hover:bg-emerald-300 text-black border-black shadow-[4px_4px_0px_0px_#facc15]'
             }`}
           >
             <Flame className="w-4 h-4" />
@@ -1154,18 +1154,18 @@ export function CircuitRace3D({
       {/* Pre-Race Garage & Circuit Location Selector (Responsive for Mobile Portrait & Landscape!) */}
       {phase === 'menu' && (
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/55 p-3 sm:p-4">
-          <div className="w-full max-w-2xl max-h-[90vh] flex flex-col bg-black border-2 border-white shadow-[6px_6px_0px_0px_#2563eb] p-4 sm:p-6">
+          <div className="w-full max-w-2xl max-h-[90vh] flex flex-col bg-[#081512] border-2 border-emerald-400 shadow-[6px_6px_0px_0px_#facc15] p-4 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
               <div>
-                <div className="text-[10px] sm:text-xs font-extrabold uppercase text-blue-400">
+                <div className="text-[10px] sm:text-xs font-extrabold uppercase text-emerald-400">
                   CLOSED 3D CIRCUIT CHAMPIONSHIP
                 </div>
                 <h1 className="font-display text-xl sm:text-3xl font-bold uppercase text-white">
                   Cobalt GP: Circuit 3D
                 </h1>
               </div>
-              <div className="flex items-center gap-1.5 bg-white text-black border-2 border-black shadow-[3px_3px_0px_0px_#2563eb] px-3 py-1 text-xs font-extrabold tabular-nums">
-                <Coins className="w-3.5 h-3.5 text-blue-600" />
+              <div className="flex items-center gap-1.5 bg-amber-400 text-black border-2 border-black shadow-[3px_3px_0px_0px_#10b981] px-3 py-1 text-xs font-extrabold tabular-nums">
+                <Coins className="w-3.5 h-3.5 text-black" />
                 {coins.toLocaleString()}
               </div>
             </div>
@@ -1180,11 +1180,11 @@ export function CircuitRace3D({
                     onClick={() => setLocationId(locItem.id)}
                     className={`flex items-center gap-2 px-2.5 py-2 text-left border-2 transition-colors cursor-pointer ${
                       selected
-                        ? 'bg-white text-black border-black shadow-[3px_3px_0px_0px_#2563eb]'
-                        : 'bg-[#0f172a] border-white/50 text-white hover:border-blue-400'
+                        ? 'bg-emerald-400 text-black border-black shadow-[3px_3px_0px_0px_#facc15]'
+                        : 'bg-[#0b1f1a] border-emerald-400/40 text-white hover:border-emerald-300'
                     }`}
                   >
-                    <MapPin className={`w-3.5 h-3.5 shrink-0 ${selected ? 'text-blue-600' : 'text-blue-400'}`} />
+                    <MapPin className={`w-3.5 h-3.5 shrink-0 ${selected ? 'text-black' : 'text-emerald-400'}`} />
                     <div className="min-w-0">
                       <div className="font-display text-xs font-bold uppercase truncate">
                         {locItem.name}
@@ -1196,7 +1196,7 @@ export function CircuitRace3D({
             </div>
 
             <div className="mt-3 flex-1 min-h-0 overflow-y-auto pr-0.5">
-              <div className="text-[11px] font-extrabold uppercase text-blue-400 mb-2">
+              <div className="text-[11px] font-extrabold uppercase text-amber-300 mb-2">
                 Select Race Vehicle
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -1210,14 +1210,14 @@ export function CircuitRace3D({
                       onClick={() => onSelectOrBuyCar(car.id)}
                       className={`p-2.5 text-left border-2 transition-colors cursor-pointer ${
                         active
-                          ? 'bg-white text-black border-black shadow-[4px_4px_0px_0px_#2563eb]'
-                          : 'bg-[#0b1120] border-white/60 text-white hover:border-blue-400'
+                          ? 'bg-amber-300 text-black border-black shadow-[4px_4px_0px_0px_#10b981]'
+                          : 'bg-[#0b1f1a] border-white/60 text-white hover:border-emerald-400'
                       }`}
                     >
                       <div className="text-xs font-extrabold uppercase truncate">{car.name}</div>
                       <div
                         className={`mt-0.5 text-[10px] font-bold uppercase ${
-                          active ? 'text-blue-600' : 'text-slate-300'
+                          active ? 'text-emerald-900' : 'text-emerald-300'
                         }`}
                       >
                         {active ? 'Selected' : unlocked ? car.category : `${car.cost} Coins`}
@@ -1228,16 +1228,16 @@ export function CircuitRace3D({
               </div>
             </div>
 
-            <div className="mt-4 pt-3 border-t-2 border-white/20 flex flex-wrap items-center justify-between gap-3 shrink-0">
-              <div className="text-[11px] font-medium text-slate-300 hidden sm:block">
+            <div className="mt-4 pt-3 border-t-2 border-emerald-400/25 flex flex-wrap items-center justify-between gap-3 shrink-0">
+              <div className="text-[11px] font-medium text-emerald-100/80 hidden sm:block">
                 Steer: A / D or Arrows · Fire Nitro: Space / Shift · Brake: S
               </div>
               <button
                 type="button"
                 onClick={() => startTriggerRef.current?.()}
-                className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 border-2 border-white shadow-[4px_4px_0px_0px_#ffffff] active:translate-x-[2px] active:translate-y-[2px] px-6 py-2.5 font-display text-sm font-extrabold uppercase text-white cursor-pointer ml-auto"
+                className="flex items-center gap-2 bg-emerald-400 hover:bg-emerald-300 border-2 border-black shadow-[4px_4px_0px_0px_#facc15] active:translate-x-[2px] active:translate-y-[2px] px-6 py-2.5 font-display text-sm font-extrabold uppercase text-black cursor-pointer ml-auto"
               >
-                <Play className="w-4 h-4 fill-white" />
+                <Play className="w-4 h-4 fill-black" />
                 Start 3-Lap Race
               </button>
             </div>
@@ -1248,13 +1248,13 @@ export function CircuitRace3D({
       {/* Podium Finish Overlay */}
       {phase === 'finished' && (
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/80 p-4">
-          <div className="w-full max-w-md bg-black border-2 border-white shadow-[6px_6px_0px_0px_#2563eb] p-6">
-            <div className="text-xs font-extrabold uppercase text-blue-400">Checkered Flag</div>
+          <div className="w-full max-w-md bg-[#081512] border-2 border-emerald-400 shadow-[6px_6px_0px_0px_#facc15] p-6">
+            <div className="text-xs font-extrabold uppercase text-amber-300">Checkered Flag</div>
             <h2 className="mt-1 font-display text-2xl font-bold uppercase text-white">
               Finished POS {hud.position}/4 {hud.won ? '— Winner!' : ''}
             </h2>
 
-            <div className="mt-4 grid grid-cols-3 gap-3 border-y-2 border-white/20 py-4 tabular-nums">
+            <div className="mt-4 grid grid-cols-3 gap-3 border-y-2 border-emerald-400/25 py-4 tabular-nums">
               <div>
                 <div className="text-[11px] font-bold uppercase text-slate-400">Final Score</div>
                 <div className="font-display text-xl font-bold text-white">
@@ -1263,13 +1263,13 @@ export function CircuitRace3D({
               </div>
               <div>
                 <div className="text-[11px] font-bold uppercase text-slate-400">Race Time</div>
-                <div className="font-display text-xl font-bold text-blue-400">
+                <div className="font-display text-xl font-bold text-emerald-400">
                   {hud.lapTimeSec.toFixed(1)}s
                 </div>
               </div>
               <div>
                 <div className="text-[11px] font-bold uppercase text-slate-400">Coins Earned</div>
-                <div className="font-display text-xl font-bold text-white">
+                <div className="font-display text-xl font-bold text-amber-300">
                   +{hud.earnedCoins}
                 </div>
               </div>
@@ -1279,7 +1279,7 @@ export function CircuitRace3D({
               <button
                 type="button"
                 onClick={() => startTriggerRef.current?.()}
-                className="flex-1 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 border-2 border-white shadow-[3px_3px_0px_0px_#ffffff] py-2.5 font-display text-sm font-extrabold uppercase text-white cursor-pointer"
+                className="flex-1 flex items-center justify-center gap-2 bg-emerald-400 hover:bg-emerald-300 border-2 border-black shadow-[3px_3px_0px_0px_#facc15] py-2.5 font-display text-sm font-extrabold uppercase text-black cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
                 Race Again
@@ -1287,7 +1287,7 @@ export function CircuitRace3D({
               <button
                 type="button"
                 onClick={onExit}
-                className="flex-1 bg-white text-black border-2 border-black shadow-[3px_3px_0px_0px_#2563eb] hover:bg-slate-200 py-2.5 font-display text-sm font-extrabold uppercase cursor-pointer"
+                className="flex-1 bg-amber-300 text-black border-2 border-black shadow-[3px_3px_0px_0px_#10b981] hover:bg-amber-200 py-2.5 font-display text-sm font-extrabold uppercase cursor-pointer"
               >
                 Showroom
               </button>

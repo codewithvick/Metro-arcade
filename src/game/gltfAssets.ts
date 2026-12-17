@@ -363,58 +363,48 @@ export async function createGltfRunnerInstance(
       if (mat instanceof THREE.MeshStandardMaterial) {
         const mName = (mat.name || '').toLowerCase();
         if (modelId === 'robot') {
-          mat.map = null;
           if (mName.includes('main')) {
             mat.color.copy(primaryColor);
-            mat.emissive.copy(primaryColor);
-            mat.emissiveIntensity = 0.16;
-            mat.roughness = 0.32;
-            mat.metalness = 0.36;
+            mat.emissive.setHex(0x000000);
+            mat.emissiveIntensity = 0;
+            mat.roughness = 0.38;
+            mat.metalness = 0.25;
           } else if (mName.includes('grey')) {
             mat.color.copy(secondaryColor);
-            mat.emissive.copy(secondaryColor);
-            mat.emissiveIntensity = 0.1;
-            mat.roughness = 0.32;
-            mat.metalness = 0.42;
+            mat.emissive.setHex(0x000000);
+            mat.emissiveIntensity = 0;
+            mat.roughness = 0.4;
+            mat.metalness = 0.35;
           } else {
-            mat.color.setHex(0x1e293b);
+            mat.color.setHex(0x111827);
             mat.emissive.copy(emissiveColor);
-            mat.emissiveIntensity = 0.6;
-            mat.roughness = 0.28;
-            mat.metalness = 0.45;
+            mat.emissiveIntensity = 0.45;
+            mat.roughness = 0.2;
+            mat.metalness = 0.4;
           }
           mat.needsUpdate = true;
         } else if (modelId === 'soldier') {
-          mat.map = null;
-          mat.aoMap = null;
-          if (mName.includes('visor')) {
-            mat.color.copy(accentColor);
-            mat.emissive.copy(emissiveColor);
-            mat.emissiveIntensity = 1.35;
-            mat.roughness = 0.12;
-            mat.metalness = 0.65;
-          } else {
-            mat.color.copy(primaryColor);
-            mat.emissive.copy(primaryColor);
-            mat.emissiveIntensity = 0.16;
-            mat.roughness = 0.38;
-            mat.metalness = 0.28;
+          // Preserve the original multi-color Soldier GLTF textures and materials
+          mat.emissive.setHex(0x000000);
+          mat.emissiveIntensity = 0;
+          if (!mat.map) {
+            mat.roughness = Math.min(mat.roughness, 0.45);
           }
+          mat.metalness = Math.min(mat.metalness, 0.35);
           mat.needsUpdate = true;
         } else {
-          mat.map = null;
           if (mName.includes('joints')) {
             mat.color.copy(secondaryColor);
-            mat.emissive.copy(emissiveColor);
-            mat.emissiveIntensity = 0.55;
-            mat.roughness = 0.28;
-            mat.metalness = 0.42;
+            mat.emissive.setHex(0x000000);
+            mat.emissiveIntensity = 0;
+            mat.roughness = 0.35;
+            mat.metalness = 0.38;
           } else {
             mat.color.copy(primaryColor);
-            mat.emissive.copy(primaryColor);
-            mat.emissiveIntensity = 0.16;
-            mat.roughness = 0.34;
-            mat.metalness = 0.32;
+            mat.emissive.setHex(0x000000);
+            mat.emissiveIntensity = 0;
+            mat.roughness = 0.38;
+            mat.metalness = 0.24;
           }
           mat.needsUpdate = true;
         }

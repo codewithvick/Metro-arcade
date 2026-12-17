@@ -1400,17 +1400,17 @@ export function CallOfStrikeFPS({
               document.exitPointerLock?.();
               onExit();
             }}
-            className="pointer-events-auto flex items-center gap-1.5 bg-black border-2 border-white shadow-[3px_3px_0px_0px_#2563eb] px-2.5 py-1.5 text-xs font-extrabold uppercase text-white hover:bg-blue-600 cursor-pointer"
+            className="pointer-events-auto flex items-center gap-1.5 bg-[#0f172a] border-2 border-white shadow-[3px_3px_0px_0px_#f59e0b] px-2.5 py-1.5 text-xs font-extrabold uppercase text-white hover:bg-amber-400 hover:text-black cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4 text-blue-400" />
+            <ArrowLeft className="w-4 h-4 text-amber-400" />
             <span>Hub</span>
           </button>
 
           {/* Top-Left Live Tactical Radar Minimap */}
           {phase === 'playing' && (
-            <div className="relative w-20 h-20 sm:w-28 sm:h-28 [@media(max-height:500px)]:w-20 [@media(max-height:500px)]:h-20 bg-black border-2 border-white shadow-[3px_3px_0px_0px_#2563eb] overflow-hidden">
+            <div className="relative w-20 h-20 sm:w-28 sm:h-28 [@media(max-height:500px)]:w-20 [@media(max-height:500px)]:h-20 bg-[#0f172a] border-2 border-white shadow-[3px_3px_0px_0px_#10b981] overflow-hidden">
               <svg viewBox="0 0 100 100" className="w-full h-full">
-                <polygon points="50,50 18,4 82,4" fill="rgba(56,189,248,0.18)" />
+                <polygon points="50,50 18,4 82,4" fill="rgba(16,185,129,0.22)" />
                 <circle cx="50" cy="50" r="24" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
                 <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
                 {hud.radarObstacles.map((o, idx) => (
@@ -1426,9 +1426,9 @@ export function CallOfStrikeFPS({
                 {hud.radarEnemies.map((b, idx) => (
                   <circle key={idx} cx={b.rx} cy={b.ry} r="3.4" fill="#ef4444" stroke="#ffffff" strokeWidth="0.9" />
                 ))}
-                <polygon points="50,43 45,54 50,51 55,54" fill="#ffffff" />
+                <polygon points="50,43 45,54 50,51 55,54" fill="#facc15" />
               </svg>
-              <div className="absolute bottom-0.5 right-1 text-[8px] font-extrabold text-blue-300 tracking-wider">
+              <div className="absolute bottom-0.5 right-1 text-[8px] font-extrabold text-emerald-300 tracking-wider">
                 RADAR
               </div>
             </div>
@@ -1436,18 +1436,18 @@ export function CallOfStrikeFPS({
         </div>
 
         {phase === 'playing' && (
-          <div className="flex items-center gap-2 sm:gap-3 bg-white text-black border-2 border-black shadow-[4px_4px_0px_0px_#2563eb] px-3 py-1.5 text-xs sm:text-sm font-extrabold uppercase tabular-nums">
-            <span className="text-blue-700">WAVE {hud.wave}</span>
+          <div className="flex items-center gap-2 sm:gap-3 bg-amber-400 text-black border-2 border-black shadow-[4px_4px_0px_0px_#ef4444] px-3 py-1.5 text-xs sm:text-sm font-extrabold uppercase tabular-nums">
+            <span className="text-red-700">WAVE {hud.wave}</span>
             <span className="text-black/30">|</span>
             <span>{hud.enemiesLeft} Hostiles</span>
             <span className="text-black/30 hidden sm:inline">|</span>
-            <span className="text-blue-700 hidden sm:inline">{hud.score.toLocaleString()} PTS</span>
+            <span className="text-black hidden sm:inline">{hud.score.toLocaleString()} PTS</span>
           </div>
         )}
 
         <div className="pointer-events-auto flex items-center gap-2">
-          <div className="flex items-center gap-1.5 bg-black border-2 border-white shadow-[3px_3px_0px_0px_#000000] px-2.5 py-1.5 text-xs font-extrabold text-blue-300 tabular-nums">
-            <Coins className="w-3.5 h-3.5 text-white" />
+          <div className="flex items-center gap-1.5 bg-[#1f1606] border-2 border-amber-400 shadow-[3px_3px_0px_0px_#000000] px-2.5 py-1.5 text-xs font-extrabold text-amber-300 tabular-nums">
+            <Coins className="w-3.5 h-3.5 text-yellow-400" />
             <span>{coins.toLocaleString()}</span>
           </div>
           <button
@@ -1457,9 +1457,9 @@ export function CallOfStrikeFPS({
               onOpenSettings();
             }}
             aria-label="Open Controls & Sensitivity Settings"
-            className="flex items-center gap-1 bg-black border-2 border-white shadow-[3px_3px_0px_0px_#2563eb] px-2.5 py-1.5 text-xs font-extrabold uppercase text-white hover:bg-blue-600 cursor-pointer"
+            className="flex items-center gap-1 bg-rose-500 border-2 border-white shadow-[3px_3px_0px_0px_#f59e0b] px-2.5 py-1.5 text-xs font-extrabold uppercase text-white hover:bg-rose-400 cursor-pointer"
           >
-            <Settings className="w-3.5 h-3.5 text-blue-300" />
+            <Settings className="w-3.5 h-3.5 text-white" />
             <span className="hidden sm:inline">Sens</span>
           </button>
         </div>
@@ -1476,14 +1476,14 @@ export function CallOfStrikeFPS({
               }`}
             >
               <div className="w-1.5 h-1.5 rounded-full bg-white shadow" />
-              <div className="absolute -top-3.5 w-0.5 h-2.5 bg-blue-400" />
-              <div className="absolute -bottom-3.5 w-0.5 h-2.5 bg-blue-400" />
-              <div className="absolute -left-3.5 h-0.5 w-2.5 bg-blue-400" />
-              <div className="absolute -right-3.5 h-0.5 w-2.5 bg-blue-400" />
+              <div className="absolute -top-3.5 w-0.5 h-2.5 bg-amber-400" />
+              <div className="absolute -bottom-3.5 w-0.5 h-2.5 bg-amber-400" />
+              <div className="absolute -left-3.5 h-0.5 w-2.5 bg-amber-400" />
+              <div className="absolute -right-3.5 h-0.5 w-2.5 bg-amber-400" />
               {hitMarker !== 'none' && (
                 <div
                   className={`absolute w-6 h-6 rotate-45 border-2 ${
-                    hitMarker === 'headshot' ? 'border-blue-400 scale-125' : 'border-white'
+                    hitMarker === 'headshot' ? 'border-red-500 scale-125' : 'border-yellow-400'
                   }`}
                 />
               )}
@@ -1491,13 +1491,13 @@ export function CallOfStrikeFPS({
           </div>
 
           {hud.reloading && (
-            <div className="pointer-events-none fixed top-1/2 left-1/2 -translate-x-1/2 translate-y-8 z-20 bg-black border-2 border-blue-400 shadow-[3px_3px_0px_0px_#000000] px-3 py-1 text-xs font-extrabold uppercase text-blue-300 tabular-nums">
+            <div className="pointer-events-none fixed top-1/2 left-1/2 -translate-x-1/2 translate-y-8 z-20 bg-[#0f172a] border-2 border-amber-400 shadow-[3px_3px_0px_0px_#000000] px-3 py-1 text-xs font-extrabold uppercase text-amber-300 tabular-nums">
               RELOADING {hud.reloadPct}%
             </div>
           )}
 
           {killFeed && (
-            <div className="pointer-events-none fixed top-16 [@media(max-height:500px)]:top-12 left-1/2 -translate-x-1/2 z-20 bg-black border-2 border-white shadow-[3px_3px_0px_0px_#2563eb] px-3 py-1 font-display text-xs sm:text-sm font-bold uppercase text-white whitespace-nowrap">
+            <div className="pointer-events-none fixed top-16 [@media(max-height:500px)]:top-12 left-1/2 -translate-x-1/2 z-20 bg-[#0f172a] border-2 border-white shadow-[3px_3px_0px_0px_#ef4444] px-3 py-1 font-display text-xs sm:text-sm font-bold uppercase text-amber-300 whitespace-nowrap">
               {killFeed}
             </div>
           )}
@@ -1541,7 +1541,7 @@ export function CallOfStrikeFPS({
                 onPointerDown={() => (inputRef.current.forward = true)}
                 onPointerUp={() => (inputRef.current.forward = false)}
                 onPointerLeave={() => (inputRef.current.forward = false)}
-                className="h-8 sm:h-9 bg-black border-2 border-white text-xs font-extrabold active:bg-blue-600"
+                className="h-8 sm:h-9 bg-black border-2 border-amber-400 text-xs font-extrabold active:bg-amber-400 active:text-black"
               >
                 W
               </button>
@@ -1551,7 +1551,7 @@ export function CallOfStrikeFPS({
                 onPointerDown={() => (inputRef.current.left = true)}
                 onPointerUp={() => (inputRef.current.left = false)}
                 onPointerLeave={() => (inputRef.current.left = false)}
-                className="h-8 sm:h-9 bg-black border-2 border-white text-xs font-extrabold active:bg-blue-600"
+                className="h-8 sm:h-9 bg-black border-2 border-amber-400 text-xs font-extrabold active:bg-amber-400 active:text-black"
               >
                 A
               </button>
@@ -1560,7 +1560,7 @@ export function CallOfStrikeFPS({
                 onPointerDown={() => (inputRef.current.back = true)}
                 onPointerUp={() => (inputRef.current.back = false)}
                 onPointerLeave={() => (inputRef.current.back = false)}
-                className="h-8 sm:h-9 bg-black border-2 border-white text-xs font-extrabold active:bg-blue-600"
+                className="h-8 sm:h-9 bg-black border-2 border-amber-400 text-xs font-extrabold active:bg-amber-400 active:text-black"
               >
                 S
               </button>
@@ -1569,25 +1569,25 @@ export function CallOfStrikeFPS({
                 onPointerDown={() => (inputRef.current.right = true)}
                 onPointerUp={() => (inputRef.current.right = false)}
                 onPointerLeave={() => (inputRef.current.right = false)}
-                className="h-8 sm:h-9 bg-black border-2 border-white text-xs font-extrabold active:bg-blue-600"
+                className="h-8 sm:h-9 bg-black border-2 border-amber-400 text-xs font-extrabold active:bg-amber-400 active:text-black"
               >
                 D
               </button>
             </div>
 
-            <div className="w-40 sm:w-52 bg-black border-2 border-white shadow-[3px_3px_0px_0px_#2563eb] p-2 sm:p-2.5">
+            <div className="w-40 sm:w-52 bg-[#0f172a] border-2 border-white shadow-[3px_3px_0px_0px_#10b981] p-2 sm:p-2.5">
               <div className="flex items-center justify-between text-xs font-extrabold tabular-nums">
-                <span className="flex items-center gap-1 text-white">
-                  <Heart className="w-3.5 h-3.5 text-blue-400" />
+                <span className="flex items-center gap-1 text-emerald-300">
+                  <Heart className="w-3.5 h-3.5 text-emerald-400" />
                   HP {hud.hp}
                 </span>
-                <span className="flex items-center gap-1 text-blue-300">
+                <span className="flex items-center gap-1 text-cyan-300">
                   <Shield className="w-3.5 h-3.5" />
                   {hud.armor}
                 </span>
               </div>
               <div className="mt-1.5 h-2 w-full bg-white/15 border border-white/40 overflow-hidden">
-                <div className="h-full bg-blue-500" style={{width: `${hud.hp}%`}} />
+                <div className="h-full bg-emerald-400" style={{width: `${hud.hp}%`}} />
               </div>
             </div>
           </div>
@@ -1600,8 +1600,8 @@ export function CallOfStrikeFPS({
                 onClick={() => (inputRef.current.ads = !inputRef.current.ads)}
                 className={`px-2.5 py-1.5 border-2 text-xs font-extrabold uppercase ${
                   hud.ads
-                    ? 'bg-blue-600 border-white text-white shadow-[2px_2px_0px_0px_#000000]'
-                    : 'bg-black border-white text-white'
+                    ? 'bg-cyan-400 border-black text-black shadow-[2px_2px_0px_0px_#000000]'
+                    : 'bg-[#0f172a] border-white text-white'
                 }`}
               >
                 ADS
@@ -1609,7 +1609,7 @@ export function CallOfStrikeFPS({
               <button
                 type="button"
                 onClick={() => (inputRef.current.reloadRequested = true)}
-                className="px-2.5 py-1.5 bg-white text-black border-2 border-black text-xs font-extrabold uppercase"
+                className="px-2.5 py-1.5 bg-amber-400 text-black border-2 border-black text-xs font-extrabold uppercase"
               >
                 RELOAD
               </button>
@@ -1618,7 +1618,7 @@ export function CallOfStrikeFPS({
                 onPointerDown={() => (inputRef.current.fire = true)}
                 onPointerUp={() => (inputRef.current.fire = false)}
                 onPointerLeave={() => (inputRef.current.fire = false)}
-                className="px-3.5 py-1.5 bg-blue-600 border-2 border-white shadow-[3px_3px_0px_0px_#000000] text-xs font-extrabold uppercase text-white"
+                className="px-3.5 py-1.5 bg-red-500 border-2 border-white shadow-[3px_3px_0px_0px_#facc15] text-xs font-extrabold uppercase text-white"
               >
                 FIRE
               </button>
@@ -1634,8 +1634,8 @@ export function CallOfStrikeFPS({
                   }}
                   className={`px-2 py-1 text-[10px] font-extrabold uppercase border-2 cursor-pointer ${
                     activeWeapon === w.id
-                      ? 'bg-white text-black border-black shadow-[2px_2px_0px_0px_#2563eb]'
-                      : 'bg-black border-white/70 text-slate-200'
+                      ? 'bg-amber-400 text-black border-black shadow-[2px_2px_0px_0px_#ef4444]'
+                      : 'bg-[#0f172a] border-white/70 text-slate-200'
                   }`}
                 >
                   [{idx + 1}] {w.name.split('-')[0]}
@@ -1643,12 +1643,12 @@ export function CallOfStrikeFPS({
               ))}
             </div>
 
-            <div className="bg-white text-black border-2 border-black shadow-[4px_4px_0px_0px_#2563eb] px-3 py-1.5 text-right tabular-nums">
-              <div className="text-[10px] font-extrabold uppercase text-blue-700">
+            <div className="bg-amber-400 text-black border-2 border-black shadow-[4px_4px_0px_0px_#ef4444] px-3 py-1.5 text-right tabular-nums">
+              <div className="text-[10px] font-extrabold uppercase text-red-700">
                 {activeWeaponDef.name} (MK {weaponLevel + 1})
               </div>
               <div className="font-display text-lg sm:text-2xl font-bold text-black leading-tight">
-                {hud.ammo} <span className="text-xs text-slate-600">/ {hud.reserve}</span>
+                {hud.ammo} <span className="text-xs text-slate-800">/ {hud.reserve}</span>
               </div>
             </div>
           </div>
@@ -1657,10 +1657,10 @@ export function CallOfStrikeFPS({
 
       {/* Operator Lobby + COD Gunsmith Loadout Strip */}
       {phase === 'menu' && (
-        <div className="pointer-events-auto fixed bottom-2.5 sm:bottom-5 left-1/2 -translate-x-1/2 z-20 w-[95vw] max-w-4xl max-h-[82vh] overflow-y-auto bg-black/95 border-2 border-white shadow-[6px_6px_0px_0px_#2563eb] p-3 sm:p-5">
+        <div className="pointer-events-auto fixed bottom-2.5 sm:bottom-5 left-1/2 -translate-x-1/2 z-20 w-[95vw] max-w-4xl max-h-[82vh] overflow-y-auto bg-[#0f172a]/95 border-2 border-white shadow-[6px_6px_0px_0px_#f59e0b] p-3 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2.5 border-b-2 border-white/20">
             <div>
-              <div className="text-[10px] font-extrabold uppercase tracking-wider text-blue-400">
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-amber-400">
                 OUTPOST BASE 9 · OFFLINE 3D TACTICAL FPS
               </div>
               <h2 className="font-display text-lg sm:text-2xl font-bold uppercase text-white">
@@ -1674,9 +1674,9 @@ export function CallOfStrikeFPS({
             <button
               type="button"
               onClick={() => startTriggerRef.current?.()}
-              className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 border-2 border-white shadow-[4px_4px_0px_0px_#000000] px-5 py-2.5 font-display text-sm font-bold uppercase text-white active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer"
+              className="flex items-center gap-2 bg-amber-400 hover:bg-amber-300 border-2 border-black shadow-[4px_4px_0px_0px_#ef4444] px-5 py-2.5 font-display text-sm font-bold uppercase text-black active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer"
             >
-              <Play className="w-4 h-4 fill-white" />
+              <Play className="w-4 h-4 fill-black" />
               START MATCH
             </button>
           </div>
@@ -1693,12 +1693,12 @@ export function CallOfStrikeFPS({
                   onClick={() => setActiveWeapon(w.id)}
                   className={`p-2.5 sm:p-3 text-left border-2 transition-colors cursor-pointer ${
                     active
-                      ? 'bg-white text-black border-black shadow-[4px_4px_0px_0px_#2563eb]'
-                      : 'bg-[#0b1120] text-white border-white/70 hover:border-blue-400 shadow-[3px_3px_0px_0px_#000000]'
+                      ? 'bg-white text-black border-black shadow-[4px_4px_0px_0px_#f59e0b]'
+                      : 'bg-[#1e293b] text-white border-white/70 hover:border-amber-400 shadow-[3px_3px_0px_0px_#000000]'
                   }`}
                 >
                   <div className="flex items-center justify-between text-[10px] font-extrabold uppercase">
-                    <span className={active ? 'text-blue-700' : 'text-blue-400'}>{w.role}</span>
+                    <span className={active ? 'text-orange-600' : 'text-amber-400'}>{w.role}</span>
                     <span>MK {lvl + 1}</span>
                   </div>
                   <div className="mt-0.5 font-display text-sm font-bold uppercase">{w.name}</div>
@@ -1725,7 +1725,7 @@ export function CallOfStrikeFPS({
                             active ? 'bg-black/15' : 'bg-white/15'
                           }`}
                         >
-                          <div className="h-full bg-blue-600" style={{width: `${s.val}%`}} />
+                          <div className="h-full bg-amber-500" style={{width: `${s.val}%`}} />
                         </div>
                       </div>
                     ))}
@@ -1740,8 +1740,8 @@ export function CallOfStrikeFPS({
       {/* Game Over Screen */}
       {phase === 'gameover' && (
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/85 p-3 sm:p-4">
-          <div className="w-full max-w-md max-h-[92vh] overflow-y-auto bg-[#070a12] border-2 border-white shadow-[6px_6px_0px_0px_#2563eb] p-5 sm:p-6">
-            <div className="flex items-center gap-2 text-blue-400 text-xs font-extrabold uppercase">
+          <div className="w-full max-w-md max-h-[92vh] overflow-y-auto bg-[#0f172a] border-2 border-white shadow-[6px_6px_0px_0px_#f59e0b] p-5 sm:p-6">
+            <div className="flex items-center gap-2 text-amber-400 text-xs font-extrabold uppercase">
               <Target className="w-4 h-4" />
               OPERATION ENDED
             </div>
@@ -1757,13 +1757,13 @@ export function CallOfStrikeFPS({
               </div>
               <div>
                 <div className="text-[11px] font-bold uppercase text-slate-400">Eliminations</div>
-                <div className="font-display text-xl font-bold text-blue-400 tabular-nums">
+                <div className="font-display text-xl font-bold text-red-400 tabular-nums">
                   {hud.elims}
                 </div>
               </div>
               <div>
                 <div className="text-[11px] font-bold uppercase text-slate-400">Coins</div>
-                <div className="font-display text-xl font-bold text-white tabular-nums">
+                <div className="font-display text-xl font-bold text-yellow-400 tabular-nums">
                   +{hud.runCoins}
                 </div>
               </div>
@@ -1772,7 +1772,7 @@ export function CallOfStrikeFPS({
               <button
                 type="button"
                 onClick={() => startTriggerRef.current?.()}
-                className="flex-1 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 border-2 border-white shadow-[3px_3px_0px_0px_#000000] py-2.5 font-display text-sm font-bold uppercase text-white cursor-pointer"
+                className="flex-1 flex items-center justify-center gap-2 bg-amber-400 hover:bg-amber-300 border-2 border-black shadow-[3px_3px_0px_0px_#ef4444] py-2.5 font-display text-sm font-bold uppercase text-black cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
                 Redeploy
@@ -1780,7 +1780,7 @@ export function CallOfStrikeFPS({
               <button
                 type="button"
                 onClick={() => setPhase('menu')}
-                className="flex-1 flex items-center justify-center gap-2 bg-white text-black hover:bg-blue-50 border-2 border-black shadow-[3px_3px_0px_0px_#2563eb] py-2.5 text-sm font-extrabold uppercase cursor-pointer"
+                className="flex-1 flex items-center justify-center gap-2 bg-emerald-400 text-black hover:bg-emerald-300 border-2 border-black shadow-[3px_3px_0px_0px_#facc15] py-2.5 text-sm font-extrabold uppercase cursor-pointer"
               >
                 <Crosshair className="w-4 h-4" />
                 Loadout
