@@ -1,6 +1,14 @@
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {
+  createGltfCarInstance,
+  createGltfRunnerInstance,
+  preloadOfflineModels,
+  type GltfCarInstance,
+  type GltfRunnerInstance,
+  type RunnerActionPose,
+} from './gltfAssets';
+import {
   buildBarrier,
   buildPickupMesh,
   buildRunnerCharacter,
@@ -73,7 +81,7 @@ interface SparkParticle {
 
 export interface EngineCallbacks {
   onHUDUpdate: (state: LiveGameHUDState) => void;
-  onRunEnded: (summary: {score: number; distance: number; coins: number}) => void;
+  onRunEnded: (summary: {score: number; distance: number; coins: number; takedowns: number}) => void;
   onConsumeHoverboard: () => boolean;
 }
 
@@ -93,6 +101,9 @@ export class MetroRunnerEngine {
 
   private segments: THREE.Group[] = [];
   private runnerRig!: RunnerCharacterRig;
+  private gltfRunner: GltfRunnerInstance | null = null;
+  private gltfCar: GltfCarInstance | null = null;
+  private rigGeneration = 0;
   private currentSkinId = 'jett-rebel';
   private currentBoardId = 'classic-amber';
   private currentCarId = 'crimson-gt';
@@ -291,7 +302,7 @@ export class MetroRunnerEngine {
     this.sparkGeo = new THREE.BufferGeometry();
     this.sparkGeo.setAttribute('position', new THREE.BufferAttribute(this.sparkPositions, 3));
     const sparkMat = new THREE.PointsMaterial({
-      color: 0xfef08a,
+      color: 0x93c5fd,
       size: 0.48,
       map: this.textures.sparkGlow,
       transparent: true,
@@ -304,6 +315,7 @@ export class MetroRunnerEngine {
     this.scene.add(this.sparkPoints);
 
     this.rebuildRunnerMesh();
+    preloadOfflineModels();
 
     if (!this.isSoftwareGl) {
       this.renderer.compile(this.scene, this.camera);
@@ -366,10 +378,23 @@ export class MetroRunnerEngine {
   }
 
   private rebuildRunnerMesh(): void {
+    const gen = ++this.rigGeneration;
+
+    if (this.gltfRunner) {
+      this.runnerRig?.root.remove(this.gltfRunner.root);
+      this.gltfRunner.dispose();
+      this.gltfRunner = null;
+    }
+    if (this.gltfCar) {
+      this.runnerRig?.root.remove(this.gltfCar.root);
+      this.gltfCar.dispose();
+      this.gltfCar = null;
+    }
     if (this.runnerRig) {
       this.scene.remove(this.runnerRig.root);
       this.runnerRig.dispose();
     }
+
     const skin =
       CHARACTER_SKINS.find((s) => s.id === this.currentSkinId) || CHARACTER_SKINS[0];
     const board =
@@ -378,6 +403,36 @@ export class MetroRunnerEngine {
     this.runnerRig = buildRunnerCharacter(skin, board, car, this.textures.contactShadow);
     this.runnerRig.root.position.set(this.playerX, this.playerY, 0);
     this.scene.add(this.runnerRig.root);
+
+    createGltfRunnerInstance(skin)
+      .then((inst) => {
+        if (this.disposed || gen !== this.rigGeneration) {
+          inst.dispose();
+          return;
+        }
+        this.gltfRunner = inst;
+        inst.root.visible = this.powerUpTimers.car.remaining <= 0;
+        this.runnerRig.root.add(inst.root);
+        this.runnerRig.bodyPivot.visible = false;
+      })
+      .catch(() => {
+        // Keep procedural character rig on fallback
+      });
+
+    createGltfCarInstance(car)
+      .then((inst) => {
+        if (this.disposed || gen !== this.rigGeneration) {
+          inst.dispose();
+          return;
+        }
+        this.gltfCar = inst;
+        inst.root.visible = this.powerUpTimers.car.remaining > 0;
+        this.runnerRig.root.add(inst.root);
+        this.runnerRig.carMesh.root.visible = false;
+      })
+      .catch(() => {
+        // Keep procedural car rig on fallback
+      });
   }
 
   public startNewRun(): void {
@@ -412,10 +467,20 @@ export class MetroRunnerEngine {
       this.runnerRig.root.visible = true;
       this.runnerRig.root.position.set(0, 0, 0);
       this.runnerRig.root.rotation.set(0, 0, 0);
-      this.runnerRig.bodyPivot.visible = true;
+      this.runnerRig.bodyPivot.visible = !this.gltfRunner;
       this.runnerRig.bodyPivot.scale.set(1, 1, 1);
       this.runnerRig.bodyPivot.rotation.set(0, 0, 0);
       this.runnerRig.carMesh.root.visible = false;
+    }
+    if (this.gltfRunner) {
+      this.gltfRunner.root.visible = true;
+      this.gltfRunner.root.position.set(0, 0, 0);
+      this.gltfRunner.root.rotation.set(0, 0, 0);
+      this.gltfRunner.root.scale.set(1, 1, 1);
+      this.gltfRunner.updatePose('run', 0, 0, 0, 0);
+    }
+    if (this.gltfCar) {
+      this.gltfCar.root.visible = false;
     }
 
     this.spawnCoinLine(1, -22, 6, 0.9);
@@ -457,10 +522,20 @@ export class MetroRunnerEngine {
       this.runnerRig.root.visible = true;
       this.runnerRig.root.position.set(0, 0, 0);
       this.runnerRig.root.rotation.set(0, 0, 0);
-      this.runnerRig.bodyPivot.visible = true;
+      this.runnerRig.bodyPivot.visible = !this.gltfRunner;
       this.runnerRig.bodyPivot.scale.set(1, 1, 1);
       this.runnerRig.bodyPivot.rotation.set(0, 0, 0);
       this.runnerRig.carMesh.root.visible = false;
+    }
+    if (this.gltfRunner) {
+      this.gltfRunner.root.visible = true;
+      this.gltfRunner.root.position.set(0, 0, 0);
+      this.gltfRunner.root.rotation.set(0, 0, 0);
+      this.gltfRunner.root.scale.set(1, 1, 1);
+      this.gltfRunner.updatePose('idle', 0, 0, 0, 0);
+    }
+    if (this.gltfCar) {
+      this.gltfCar.root.visible = false;
     }
     this.emitHUD();
   }
@@ -830,13 +905,15 @@ export class MetroRunnerEngine {
       score: Math.floor(this.score),
       distance: Math.floor(this.distance),
       coins: this.runCoins,
+      takedowns: this.carTakedowns,
     });
   }
 
   private tickMenu(delta: number, elapsed: number): void {
     this.runnerRig.root.position.set(0, 0, 0);
-    this.runnerRig.root.rotation.set(0, Math.sin(elapsed * 0.55) * 0.25, 0);
-    this.runnerRig.bodyPivot.visible = true;
+    // Face the camera in the Hangar showcase so real 3D character details are clearly visible
+    this.runnerRig.root.rotation.set(0, Math.PI + Math.sin(elapsed * 0.65) * 0.32, 0);
+    this.runnerRig.bodyPivot.visible = !this.gltfRunner;
     this.runnerRig.bodyPivot.position.y = 0.92 + Math.sin(elapsed * 2.4) * 0.03;
     this.runnerRig.bodyPivot.rotation.set(0, 0, 0);
     this.runnerRig.bodyPivot.scale.set(1, 1, 1);
@@ -851,14 +928,25 @@ export class MetroRunnerEngine {
     this.runnerRig.leftShoeGlow.visible = false;
     this.runnerRig.rightShoeGlow.visible = false;
 
+    if (this.gltfRunner) {
+      this.gltfRunner.root.visible = true;
+      this.gltfRunner.root.position.set(0, 0, 0);
+      this.gltfRunner.root.rotation.set(0, 0, 0);
+      this.gltfRunner.root.scale.set(1, 1, 1);
+      this.gltfRunner.updatePose('idle', delta, elapsed, 0, 0);
+    }
+    if (this.gltfCar) {
+      this.gltfCar.root.visible = false;
+    }
+
     const camAngle = elapsed * 0.35;
-    const camX = Math.sin(camAngle) * 1.15;
+    const camX = Math.sin(camAngle) * 0.95;
     this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, camX, 4, delta);
-    this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, 2.35, 4, delta);
-    this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, 4.3, 4, delta);
-    this.camera.fov = THREE.MathUtils.damp(this.camera.fov, 54, 4, delta);
+    this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, 2.05, 4, delta);
+    this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, 4.1, 4, delta);
+    this.camera.fov = THREE.MathUtils.damp(this.camera.fov, 50, 4, delta);
     this.camera.updateProjectionMatrix();
-    this.camera.lookAt(0, 1.35, 0);
+    this.camera.lookAt(0, 1.15, 0);
   }
 
   private tickPlaying(delta: number, elapsed: number): void {
@@ -1090,11 +1178,12 @@ export class MetroRunnerEngine {
     const isRolling = this.rollTimer > 0;
 
     this.runnerRig.root.position.set(this.playerX, this.playerY, 0);
+    this.runnerRig.root.rotation.set(0, 0, 0);
     this.runnerRig.root.visible =
       this.invulnTimer <= 0 || Math.floor(elapsed * 18) % 2 === 0;
 
-    this.runnerRig.bodyPivot.visible = !carActive;
-    this.runnerRig.carMesh.root.visible = carActive;
+    this.runnerRig.bodyPivot.visible = !carActive && !this.gltfRunner;
+    this.runnerRig.carMesh.root.visible = carActive && !this.gltfCar;
     this.runnerRig.hoverboard.visible = isBoardActive;
     this.runnerRig.jetpackFlames.visible = jetpackActive;
     this.runnerRig.magnetRing.visible = magnetActive && !carActive;
@@ -1108,6 +1197,49 @@ export class MetroRunnerEngine {
     const shadowScale = carActive ? 1.85 : Math.max(0.35, 1 - heightAbove * 0.1);
     this.runnerRig.shadowDisc.scale.setScalar(shadowScale);
 
+    if (this.gltfRunner) {
+      this.gltfRunner.root.visible = !carActive;
+      if (!carActive) {
+        this.gltfRunner.root.position.set(0, 0, 0);
+        this.gltfRunner.root.rotation.set(0, 0, 0);
+        this.gltfRunner.root.scale.set(1, 1, 1);
+
+        const pose: RunnerActionPose = jetpackActive
+          ? 'jetpack'
+          : isRolling
+            ? 'roll'
+            : isBoardActive
+              ? 'board'
+              : !this.isGrounded
+                ? 'jump'
+                : 'run';
+        const rollProgress = isRolling
+          ? THREE.MathUtils.clamp(1 - this.rollTimer / 0.65, 0, 1)
+          : 0;
+
+        this.gltfRunner.updatePose(pose, delta, elapsed, rollProgress, lateralVel);
+        if (isBoardActive) {
+          this.runnerRig.hoverboard.rotation.z = THREE.MathUtils.clamp(
+            -lateralVel * 0.04,
+            -0.32,
+            0.32,
+          );
+        }
+      }
+    }
+
+    if (this.gltfCar) {
+      this.gltfCar.root.visible = carActive;
+      if (carActive) {
+        this.gltfCar.root.rotation.z = THREE.MathUtils.clamp(-lateralVel * 0.028, -0.22, 0.22);
+        this.gltfCar.root.rotation.y = THREE.MathUtils.clamp(-lateralVel * 0.02, -0.18, 0.18);
+        for (const w of this.gltfCar.wheels) {
+          w.rotation.x -= delta * this.forwardSpeed * 0.9;
+        }
+        this.gltfCar.nitroFlames.scale.z = 0.9 + Math.sin(elapsed * 45) * 0.28;
+      }
+    }
+
     if (carActive) {
       this.runnerRig.carMesh.root.rotation.z = THREE.MathUtils.clamp(-lateralVel * 0.032, -0.25, 0.25);
       this.runnerRig.carMesh.root.rotation.y = THREE.MathUtils.clamp(-lateralVel * 0.02, -0.18, 0.18);
@@ -1115,7 +1247,7 @@ export class MetroRunnerEngine {
         w.rotation.x -= delta * this.forwardSpeed * 0.9;
       }
       this.runnerRig.carMesh.nitroFlames.scale.z = 0.85 + Math.sin(elapsed * 45) * 0.28;
-    } else {
+    } else if (!this.gltfRunner) {
       this.runnerRig.bodyPivot.rotation.z = THREE.MathUtils.clamp(-lateralVel * 0.035, -0.35, 0.35);
 
       if (jetpackActive) {
@@ -1128,13 +1260,14 @@ export class MetroRunnerEngine {
         this.runnerRig.rightLegPivot.rotation.x = 0.45;
         this.runnerRig.jetpackFlames.scale.y = 0.85 + Math.sin(elapsed * 45) * 0.25;
       } else if (isRolling) {
-        this.runnerRig.bodyPivot.position.y = 0.45;
-        this.runnerRig.bodyPivot.scale.set(1.08, 0.56, 1.08);
-        this.runnerRig.bodyPivot.rotation.x = -0.45;
-        this.runnerRig.leftArmPivot.rotation.x = -0.8;
-        this.runnerRig.rightArmPivot.rotation.x = -0.8;
-        this.runnerRig.leftLegPivot.rotation.x = 0.9;
-        this.runnerRig.rightLegPivot.rotation.x = 0.9;
+        const rollProgress = THREE.MathUtils.clamp(1 - this.rollTimer / 0.65, 0, 1);
+        this.runnerRig.bodyPivot.position.y = 0.56;
+        this.runnerRig.bodyPivot.scale.set(1.04, 0.72, 1.04);
+        this.runnerRig.bodyPivot.rotation.x = -rollProgress * Math.PI * 2;
+        this.runnerRig.leftArmPivot.rotation.x = -0.9;
+        this.runnerRig.rightArmPivot.rotation.x = -0.9;
+        this.runnerRig.leftLegPivot.rotation.x = 1.1;
+        this.runnerRig.rightLegPivot.rotation.x = 1.1;
       } else if (isBoardActive) {
         this.runnerRig.bodyPivot.position.y = 1.08 + Math.sin(elapsed * 8) * 0.04;
         this.runnerRig.bodyPivot.scale.set(1, 1, 1);
@@ -1177,11 +1310,12 @@ export class MetroRunnerEngine {
     const targetCamY =
       this.playerY * 0.8 + (carActive ? 3.5 : jetpackActive ? 3.4 : 4.35) + shakeY;
     const targetCamZ = carActive ? 7.8 : 6.8;
+    const baseFov = this.settings.fov || 75;
     const targetFov = carActive
-      ? 78
+      ? Math.min(98, baseFov + 10)
       : jetpackActive
-        ? 74
-        : 61 + (this.forwardSpeed - 21) * 0.35;
+        ? Math.min(94, baseFov + 6)
+        : Math.max(56, baseFov - 12 + (this.forwardSpeed - 21) * 0.35);
 
     this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, targetCamX, 9, delta);
     this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, targetCamY, 8, delta);
@@ -1298,6 +1432,7 @@ export class MetroRunnerEngine {
 
   public dispose(): void {
     this.disposed = true;
+    this.rigGeneration++;
     cancelAnimationFrame(this.frameId);
     clearTimeout(this.frameId);
     window.removeEventListener('resize', this.boundResize);
@@ -1306,6 +1441,8 @@ export class MetroRunnerEngine {
       this.renderer.domElement.removeEventListener('webglcontextrestored', this.boundContextRestored);
       this.renderer.domElement.remove();
     }
+    this.gltfRunner?.dispose();
+    this.gltfCar?.dispose();
     this.runnerRig?.dispose();
     this.textures?.dispose();
     this.sharedDisposables.forEach((d) => d.dispose());

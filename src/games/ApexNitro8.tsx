@@ -11,7 +11,14 @@ import {
 import {useEffect, useRef, useState} from 'react';
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {buildCyberCar, type CyberCarRig} from '../game/models';
+import {
+  createGltfCarInstance,
+  createTrafficVehicleInstance,
+  preloadOfflineModels,
+  type GltfCarInstance,
+  type TrafficModelId,
+} from '../game/gltfAssets';
+import {buildCyberCar} from '../game/models';
 import {CAR_STYLES, SKY_THEME_CONFIG} from '../game/skins';
 import {soundFX} from '../game/sound';
 import {createProceduralTextures} from '../game/textures';
@@ -24,7 +31,7 @@ interface ApexNitro8Props {
   selectedCarId: string;
   settings: GameSettings;
   onSelectOrBuyCar: (carId: string) => void;
-  onFinishRun: (score: number, coinsEarned: number) => void;
+  onFinishRun: (score: number, coinsEarned: number, distanceMeters: number, takedowns: number) => void;
   onExit: () => void;
 }
 
@@ -32,12 +39,16 @@ interface TrafficCar {
   x: number;
   z: number;
   speed: number;
+  halfLen: number;
   nearMissed: boolean;
   flying: boolean;
   vx: number;
   vy: number;
   rotSpeed: number;
   mesh: THREE.Group;
+  wheels: THREE.Object3D[];
+  instance: GltfCarInstance | null;
+  disposed: boolean;
 }
 
 interface RoadObject {
@@ -49,6 +60,22 @@ interface RoadObject {
 }
 
 const ROAD_LANES = [-4.2, -1.4, 1.4, 4.2];
+const TRAFFIC_KINDS: TrafficModelId[] = [
+  'sedan',
+  'sports-sedan',
+  'suv',
+  'taxi',
+  'police',
+  'truck',
+];
+const TRAFFIC_PAINTS: Array<string | null> = [
+  '#f8fafc', // Pearl White
+  '#0f172a', // Obsidian Black
+  '#1d4ed8', // Cobalt Blue
+  '#64748b', // Metallic Silver
+  '#2563eb', // Electric Blue
+  '#1e293b', // Slate Black
+];
 
 function createRoadTexture(maxAniso: number): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -56,32 +83,32 @@ function createRoadTexture(maxAniso: number): THREE.CanvasTexture {
   canvas.height = 512;
   const ctx = canvas.getContext('2d')!;
 
-  ctx.fillStyle = '#141923';
+  ctx.fillStyle = '#0e131d';
   ctx.fillRect(0, 0, 512, 512);
 
-  for (let i = 0; i < 3600; i++) {
+  for (let i = 0; i < 4200; i++) {
     const x = (i * 67) % 512;
     const y = (i * 193) % 512;
-    const v = 18 + (i % 20);
+    const v = 14 + (i % 16);
     ctx.fillStyle = `rgb(${v}, ${v + 4}, ${v + 12})`;
     ctx.fillRect(x, y, 2, 2);
   }
 
-  // Outer shoulder lines
-  ctx.fillStyle = '#38bdf8';
+  // Cobalt outer shoulder stripes
+  ctx.fillStyle = '#2563eb';
   ctx.fillRect(14, 0, 8, 512);
   ctx.fillRect(490, 0, 8, 512);
 
-  // Center double amber line
-  ctx.fillStyle = '#f59e0b';
-  ctx.fillRect(248, 0, 5, 512);
-  ctx.fillRect(259, 0, 5, 512);
-
-  // Dashed lane lines
+  // Crisp double white center line
   ctx.fillStyle = '#e2e8f0';
+  ctx.fillRect(249, 0, 4, 512);
+  ctx.fillRect(259, 0, 4, 512);
+
+  // Dashed lane dividers
+  ctx.fillStyle = '#f8fafc';
   for (let y = 16; y < 512; y += 64) {
-    ctx.fillRect(132, y, 6, 32);
-    ctx.fillRect(374, y, 6, 32);
+    ctx.fillRect(132, y, 5, 32);
+    ctx.fillRect(374, y, 5, 32);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -90,6 +117,33 @@ function createRoadTexture(maxAniso: number): THREE.CanvasTexture {
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(1, 3);
   tex.anisotropy = maxAniso;
+  return tex;
+}
+
+function createHighwaySignTexture(title: string, subtitle: string): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 160;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#0f2b6b';
+  ctx.fillRect(0, 0, 512, 160);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(8, 8, 496, 144);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 42px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(title, 256, 74);
+
+  ctx.fillStyle = '#93c5fd';
+  ctx.font = 'bold 26px monospace';
+  ctx.fillText(subtitle, 256, 122);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
   return tex;
 }
 
@@ -110,6 +164,7 @@ export function ApexNitro8({
     nitro: 100,
     shields: 3,
     score: 0,
+    distance: 0,
     runCoins: 0,
     takedowns: 0,
     stunts: 0,
@@ -140,7 +195,13 @@ export function ApexNitro8({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') keysRef.current.left = true;
       if (e.code === 'ArrowRight' || e.code === 'KeyD') keysRef.current.right = true;
-      if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+      if (
+        e.code === 'Space' ||
+        e.code === 'ShiftLeft' ||
+        e.code === 'ShiftRight' ||
+        e.code === 'ArrowUp' ||
+        e.code === 'KeyW'
+      ) {
         keysRef.current.nitro = true;
       }
       if (e.code === 'ArrowDown' || e.code === 'KeyS') keysRef.current.brake = true;
@@ -148,7 +209,13 @@ export function ApexNitro8({
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') keysRef.current.left = false;
       if (e.code === 'ArrowRight' || e.code === 'KeyD') keysRef.current.right = false;
-      if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+      if (
+        e.code === 'Space' ||
+        e.code === 'ShiftLeft' ||
+        e.code === 'ShiftRight' ||
+        e.code === 'ArrowUp' ||
+        e.code === 'KeyW'
+      ) {
         keysRef.current.nitro = false;
       }
       if (e.code === 'ArrowDown' || e.code === 'KeyS') keysRef.current.brake = false;
@@ -164,6 +231,8 @@ export function ApexNitro8({
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
+
+    preloadOfflineModels();
 
     const isSoftwareGl = (() => {
       const c = document.createElement('canvas');
@@ -201,12 +270,12 @@ export function ApexNitro8({
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
 
-    scene.add(new THREE.HemisphereLight(theme.hemiSky, 0x0f172a, 0.85));
-    const dirLight = new THREE.DirectionalLight(theme.keyColor, 1.9);
+    scene.add(new THREE.HemisphereLight(theme.hemiSky, 0x090d16, 0.88));
+    const dirLight = new THREE.DirectionalLight(theme.keyColor, 1.95);
     dirLight.position.set(16, 28, 12);
     dirLight.castShadow = !isSoftwareGl;
     scene.add(dirLight);
-    const rimLight = new THREE.DirectionalLight(theme.rimColor, 0.9);
+    const rimLight = new THREE.DirectionalLight(theme.rimColor, 0.95);
     rimLight.position.set(-14, 10, -20);
     scene.add(rimLight);
 
@@ -220,18 +289,40 @@ export function ApexNitro8({
     const roadTex = track(createRoadTexture(maxAniso));
     const procTextures = createProceduralTextures(maxAniso);
 
-    // Highway Segment Pool (12m wide asphalt + guardrails + skyline)
+    // Realistic Highway Segment Pool (12m wide asphalt + steel guardrails + White/Black/Blue skyline)
     const segLength = 28;
     const segCount = 8;
     const segments: THREE.Group[] = [];
-    const roadMat = track(new THREE.MeshStandardMaterial({map: roadTex, roughness: 0.42, metalness: 0.2}));
-    const railMat = track(new THREE.MeshStandardMaterial({color: 0x64748b, roughness: 0.35, metalness: 0.75}));
-    const pylonGlowMat = track(new THREE.MeshBasicMaterial({color: 0x38bdf8}));
+    const roadMat = track(
+      new THREE.MeshStandardMaterial({map: roadTex, roughness: 0.45, metalness: 0.18}),
+    );
+    const railMat = track(
+      new THREE.MeshStandardMaterial({color: 0x334155, roughness: 0.35, metalness: 0.78}),
+    );
+    const pylonGlowMat = track(new THREE.MeshBasicMaterial({color: 0xf8fafc}));
+    const shoulderStripMat = track(new THREE.MeshBasicMaterial({color: 0x2563eb}));
     const facadeMats = [
-      track(new THREE.MeshStandardMaterial({map: procTextures.buildingFacadeA, roughness: 0.7})),
-      track(new THREE.MeshStandardMaterial({map: procTextures.buildingFacadeB, roughness: 0.65})),
-      track(new THREE.MeshStandardMaterial({map: procTextures.buildingFacadeC, roughness: 0.68})),
+      track(new THREE.MeshStandardMaterial({map: procTextures.buildingFacadeA, roughness: 0.55})),
+      track(new THREE.MeshStandardMaterial({map: procTextures.buildingFacadeB, roughness: 0.5})),
+      track(new THREE.MeshStandardMaterial({map: procTextures.buildingFacadeC, roughness: 0.52})),
     ];
+
+    const signTextures = [
+      track(createHighwaySignTexture('SECTOR 8 EXPRESS', 'PRECINCT 9  ↑   |   EXIT 4  ↗')),
+      track(createHighwaySignTexture('COBALT HIGHWAY', '240 KM/H ZONE   |   NITRO LANES')),
+    ];
+    const signPanelMats = signTextures.map((tex) =>
+      track(new THREE.MeshBasicMaterial({map: tex})),
+    );
+    const standStepMat = track(
+      new THREE.MeshStandardMaterial({color: 0x0f172a, roughness: 0.45, metalness: 0.65}),
+    );
+    const standSeatMat = track(
+      new THREE.MeshStandardMaterial({color: 0x2563eb, roughness: 0.35, metalness: 0.45}),
+    );
+    const whiteSteelMat = track(
+      new THREE.MeshStandardMaterial({color: 0xf8fafc, roughness: 0.3, metalness: 0.55}),
+    );
 
     for (let i = 0; i < segCount; i++) {
       const seg = new THREE.Group();
@@ -245,21 +336,84 @@ export function ApexNitro8({
         rail.position.set(side * 6.3, 0.375, 0);
         seg.add(rail);
 
-        const pylon = new THREE.Mesh(track(new THREE.BoxGeometry(0.18, 4.5, 0.18)), railMat);
-        pylon.position.set(side * 6.6, 2.25, 0);
+        const railAccent = new THREE.Mesh(
+          track(new THREE.BoxGeometry(0.08, 0.12, segLength)),
+          shoulderStripMat,
+        );
+        railAccent.position.set(side * 6.1, 0.58, 0);
+        seg.add(railAccent);
+
+        const pylon = new THREE.Mesh(track(new THREE.BoxGeometry(0.18, 4.8, 0.18)), railMat);
+        pylon.position.set(side * 6.6, 2.4, 0);
         seg.add(pylon);
 
-        const lamp = new THREE.Mesh(track(new THREE.BoxGeometry(1.1, 0.12, 0.22)), pylonGlowMat);
-        lamp.position.set(side * 6.0, 4.5, 0);
+        const lamp = new THREE.Mesh(track(new THREE.BoxGeometry(1.1, 0.1, 0.22)), pylonGlowMat);
+        lamp.position.set(side * 6.0, 4.8, 0);
         seg.add(lamp);
+
+        // 3D Roadside Speed / Direction Post Sign
+        const post = new THREE.Mesh(track(new THREE.CylinderGeometry(0.07, 0.08, 3.0, 8)), railMat);
+        post.position.set(side * 6.85, 1.5, -8);
+        seg.add(post);
+        const plate = new THREE.Mesh(track(new THREE.BoxGeometry(1.15, 0.85, 0.08)), whiteSteelMat);
+        plate.position.set(side * 6.4, 2.65, -8);
+        seg.add(plate);
+        const arrowBar = new THREE.Mesh(track(new THREE.BoxGeometry(0.85, 0.24, 0.1)), shoulderStripMat);
+        arrowBar.position.set(side * 6.4, 2.65, -8);
+        seg.add(arrowBar);
+
+        // 3D Tiered Spectator Grandstands on alternating roadside lots
+        if (i % 2 === 0) {
+          const stand = new THREE.Group();
+          stand.position.set(side * 9.8, 0, 0);
+          for (let tier = 0; tier < 4; tier++) {
+            const step = new THREE.Mesh(
+              track(new THREE.BoxGeometry(1.2, 0.65, segLength * 0.72)),
+              tier % 2 === 0 ? standStepMat : standSeatMat,
+            );
+            step.position.set(side * (tier * 0.95), 0.35 + tier * 0.65, 0);
+            stand.add(step);
+          }
+          const roof = new THREE.Mesh(
+            track(new THREE.BoxGeometry(4.2, 0.14, segLength * 0.76)),
+            whiteSteelMat,
+          );
+          roof.position.set(side * 1.4, 4.2, 0);
+          roof.rotation.z = side * 0.12;
+          stand.add(roof);
+          seg.add(stand);
+        }
 
         const h = 16 + ((i + (side > 0 ? 3 : 0)) % 4) * 6;
         const bldg = new THREE.Mesh(
           track(new THREE.BoxGeometry(8, h, segLength * 0.9)),
           facadeMats[(i + (side > 0 ? 1 : 0)) % 3],
         );
-        bldg.position.set(side * 14.5, h / 2, 0);
+        bldg.position.set(side * 17.5, h / 2, 0);
         seg.add(bldg);
+      }
+
+      // 3D Overhead Highway Exit Sign Bridge Gantry on every 2nd segment
+      if (i % 2 === 1) {
+        for (const side of [-1, 1]) {
+          const gCol = new THREE.Mesh(track(new THREE.BoxGeometry(0.32, 6.4, 0.32)), railMat);
+          gCol.position.set(side * 6.5, 3.2, 0);
+          seg.add(gCol);
+        }
+        const gBeam = new THREE.Mesh(track(new THREE.BoxGeometry(13.4, 0.28, 0.32)), railMat);
+        gBeam.position.set(0, 6.2, 0);
+        seg.add(gBeam);
+
+        const signBacking = new THREE.Mesh(track(new THREE.BoxGeometry(8.6, 2.2, 0.16)), railMat);
+        signBacking.position.set(0, 5.4, 0.05);
+        seg.add(signBacking);
+
+        const signFace = new THREE.Mesh(
+          track(new THREE.PlaneGeometry(8.3, 2.0)),
+          signPanelMats[i % signPanelMats.length],
+        );
+        signFace.position.set(0, 5.4, 0.15);
+        seg.add(signFace);
       }
 
       seg.position.z = 12 - i * segLength;
@@ -267,11 +421,20 @@ export function ApexNitro8({
       segments.push(seg);
     }
 
-    // Player Car Rig
-    let playerCar: CyberCarRig | null = null;
+    // Player Car Rig (instant sculpted fallback upgraded immediately to loaded GLTF/GLB car)
+    let playerCar: {root: THREE.Group; wheels: THREE.Object3D[]; nitroFlames: THREE.Group} | null =
+      null;
+    let gltfCar: GltfCarInstance | null = null;
     let carDisposables: Array<{dispose: () => void}> = [];
+    let carBuildGen = 0;
 
     const buildPlayer = () => {
+      const gen = ++carBuildGen;
+      if (gltfCar) {
+        scene.remove(gltfCar.root);
+        gltfCar.dispose();
+        gltfCar = null;
+      }
       if (playerCar) {
         scene.remove(playerCar.root);
         carDisposables.forEach((d) => d.dispose());
@@ -283,9 +446,47 @@ export function ApexNitro8({
         return item;
       });
       scene.add(playerCar.root);
+
+      createGltfCarInstance(style)
+        .then((inst) => {
+          if (disposed || gen !== carBuildGen) {
+            inst.dispose();
+            return;
+          }
+          if (playerCar) {
+            scene.remove(playerCar.root);
+          }
+          gltfCar = inst;
+          playerCar = inst;
+          scene.add(inst.root);
+        })
+        .catch(() => {
+          // Procedural sculpted fallback already active
+        });
     };
     buildPlayer();
     rebuildCarRef.current = buildPlayer;
+
+    // Shared geometries/materials for road pickups & ramp props
+    const rampDeckMat = track(
+      new THREE.MeshStandardMaterial({color: 0x1e293b, roughness: 0.3, metalness: 0.8}),
+    );
+    const rampEdgeMat = track(new THREE.MeshBasicMaterial({color: 0x3b82f6}));
+    const rampArrowMat = track(new THREE.MeshBasicMaterial({color: 0xf8fafc}));
+    const nitroMat = track(
+      new THREE.MeshStandardMaterial({
+        color: 0x2563eb,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 0.65,
+        roughness: 0.18,
+      }),
+    );
+    const coinMat = track(
+      new THREE.MeshStandardMaterial({color: 0xf8fafc, metalness: 0.9, roughness: 0.15}),
+    );
+    const coinRimMat = track(
+      new THREE.MeshStandardMaterial({color: 0x3b82f6, metalness: 0.85, roughness: 0.2}),
+    );
 
     // Entities
     let traffic: TrafficCar[] = [];
@@ -297,7 +498,8 @@ export function ApexNitro8({
     let playerVy = 0;
     let barrelRollAngle = 0;
     let isAirborne = false;
-    let speed = 52; // internal units/s (~210 km/h)
+    let speed = 52;
+    let distanceMeters = 0;
     let nitro = 100;
     let shields = 3;
     let score = 0;
@@ -310,8 +512,14 @@ export function ApexNitro8({
     let eventTimer = 0;
     let hudTick = 0;
 
+    const removeTrafficCar = (t: TrafficCar) => {
+      t.disposed = true;
+      scene.remove(t.mesh);
+      t.instance?.dispose();
+    };
+
     const clearEntities = () => {
-      traffic.forEach((t) => scene.remove(t.mesh));
+      traffic.forEach(removeTrafficCar);
       roadObjects.forEach((o) => scene.remove(o.mesh));
       traffic = [];
       roadObjects = [];
@@ -319,49 +527,68 @@ export function ApexNitro8({
 
     const spawnWave = () => {
       const openLane = Math.floor(Math.random() * 4);
-      const trafficColors = [0x64748b, 0x3b82f6, 0x10b981, 0xf97316, 0xa855f7];
 
       for (let lane = 0; lane < 4; lane++) {
         const x = ROAD_LANES[lane];
         if (lane === openLane) {
           const r = Math.random();
-          if (r < 0.32) {
-            // Spawn Jump Ramp!
+          if (r < 0.34) {
             const rampGroup = new THREE.Group();
-            const rampMat = track(new THREE.MeshStandardMaterial({color: 0xf59e0b, roughness: 0.3, metalness: 0.7}));
-            const deck = new THREE.Mesh(track(new THREE.BoxGeometry(2.2, 0.25, 5.2)), rampMat);
+            const deck = new THREE.Mesh(track(new THREE.BoxGeometry(2.2, 0.22, 5.2)), rampDeckMat);
             deck.rotation.x = 0.24;
             deck.position.y = 0.65;
             rampGroup.add(deck);
-            const strip = new THREE.Mesh(track(new THREE.BoxGeometry(1.8, 0.08, 4.8)), pylonGlowMat);
+
+            const strip = new THREE.Mesh(track(new THREE.BoxGeometry(1.75, 0.08, 4.8)), rampEdgeMat);
             strip.rotation.x = 0.24;
-            strip.position.y = 0.8;
+            strip.position.y = 0.78;
             rampGroup.add(strip);
+
+            const tip = new THREE.Mesh(track(new THREE.BoxGeometry(2.0, 0.09, 0.45)), rampArrowMat);
+            tip.rotation.x = 0.24;
+            tip.position.set(0, 1.32, -2.1);
+            rampGroup.add(tip);
+
             rampGroup.position.set(x, 0, nextSpawnZ);
             scene.add(rampGroup);
             roadObjects.push({kind: 'ramp', x, y: 0, z: nextSpawnZ, mesh: rampGroup});
-          } else if (r < 0.65) {
-            // Spawn Nitro Bottle
+          } else if (r < 0.66) {
             const nGroup = new THREE.Group();
             const bottle = new THREE.Mesh(
-              track(new THREE.CylinderGeometry(0.28, 0.28, 0.95, 12)),
-              track(new THREE.MeshStandardMaterial({color: 0x06b6d4, emissive: 0x0284c7, emissiveIntensity: 0.8, roughness: 0.2})),
+              track(new THREE.CylinderGeometry(0.28, 0.28, 0.95, 14)),
+              nitroMat,
             );
             bottle.position.y = 0.8;
             nGroup.add(bottle);
+
+            const ring = new THREE.Mesh(
+              track(new THREE.CylinderGeometry(0.3, 0.3, 0.16, 14)),
+              rampArrowMat,
+            );
+            ring.position.y = 0.92;
+            nGroup.add(ring);
+
             nGroup.position.set(x, 0, nextSpawnZ);
             scene.add(nGroup);
             roadObjects.push({kind: 'nitro', x, y: 0.8, z: nextSpawnZ, mesh: nGroup});
           } else {
-            // Spawn Coin
             const cGroup = new THREE.Group();
             const coin = new THREE.Mesh(
-              track(new THREE.CylinderGeometry(0.42, 0.42, 0.14, 16)),
-              track(new THREE.MeshStandardMaterial({color: 0xfbbf24, metalness: 0.9, roughness: 0.18})),
+              track(new THREE.CylinderGeometry(0.42, 0.42, 0.14, 18)),
+              coinRimMat,
             );
             coin.rotation.x = Math.PI / 2;
             coin.position.y = 0.8;
             cGroup.add(coin);
+
+            const core = new THREE.Mesh(
+              track(new THREE.CylinderGeometry(0.26, 0.26, 0.16, 18)),
+              coinMat,
+            );
+            core.rotation.x = Math.PI / 2;
+            core.position.y = 0.8;
+            cGroup.add(core);
+
             cGroup.position.set(x, 0, nextSpawnZ);
             scene.add(cGroup);
             roadObjects.push({kind: 'coin', x, y: 0.8, z: nextSpawnZ, mesh: cGroup});
@@ -370,42 +597,58 @@ export function ApexNitro8({
         }
 
         if (Math.random() < 0.58) {
-          // Spawn AI Traffic Sedan
+          const kind = TRAFFIC_KINDS[Math.floor(Math.random() * TRAFFIC_KINDS.length)];
+          const paint =
+            kind === 'police' || kind === 'taxi'
+              ? null
+              : TRAFFIC_PAINTS[Math.floor(Math.random() * TRAFFIC_PAINTS.length)];
+
           const tGroup = new THREE.Group();
-          const col = trafficColors[Math.floor(Math.random() * trafficColors.length)];
-          const bodyMat = track(new THREE.MeshStandardMaterial({color: col, metalness: 0.6, roughness: 0.28}));
-          const darkMat = track(new THREE.MeshStandardMaterial({color: 0x0f172a, roughness: 0.4}));
-          const tailMat = track(new THREE.MeshBasicMaterial({color: 0xef4444}));
-
-          const chassis = new THREE.Mesh(track(new THREE.BoxGeometry(1.9, 0.65, 4.1)), bodyMat);
-          chassis.position.y = 0.58;
-          chassis.castShadow = true;
-          tGroup.add(chassis);
-
-          const cabin = new THREE.Mesh(track(new THREE.BoxGeometry(1.5, 0.5, 2.0)), darkMat);
-          cabin.position.y = 1.12;
-          tGroup.add(cabin);
-
-          const tail = new THREE.Mesh(track(new THREE.BoxGeometry(1.6, 0.14, 0.1)), tailMat);
-          tail.position.set(0, 0.68, 2.06);
-          tGroup.add(tail);
-
           tGroup.position.set(x, 0, nextSpawnZ);
           scene.add(tGroup);
-          traffic.push({
+
+          // Tiny lightweight silhouette shown only for a few ms if cache is still warming up
+          const fallbackShadow = new THREE.Mesh(
+            track(new THREE.BoxGeometry(1.9, 0.65, kind === 'truck' ? 4.9 : 3.9)),
+            railMat,
+          );
+          fallbackShadow.position.y = 0.55;
+          tGroup.add(fallbackShadow);
+
+          const entry: TrafficCar = {
             x,
             z: nextSpawnZ,
-            speed: 22 + Math.random() * 14,
+            speed: kind === 'truck' ? 20 + Math.random() * 8 : 24 + Math.random() * 14,
+            halfLen: kind === 'truck' ? 4.1 : 3.65,
             nearMissed: false,
             flying: false,
             vx: 0,
             vy: 0,
             rotSpeed: 0,
             mesh: tGroup,
-          });
+            wheels: [],
+            instance: null,
+            disposed: false,
+          };
+          traffic.push(entry);
+
+          createTrafficVehicleInstance(kind, paint)
+            .then((inst) => {
+              if (disposed || entry.disposed) {
+                inst.dispose();
+                return;
+              }
+              tGroup.remove(fallbackShadow);
+              tGroup.add(inst.root);
+              entry.wheels = inst.wheels;
+              entry.instance = inst;
+            })
+            .catch(() => {
+              // Retain fallback box if model failed to load
+            });
         }
       }
-      nextSpawnZ -= 32;
+      nextSpawnZ -= 33;
     };
 
     const startRun = () => {
@@ -416,6 +659,7 @@ export function ApexNitro8({
       barrelRollAngle = 0;
       isAirborne = false;
       speed = 50;
+      distanceMeters = 0;
       nitro = 100;
       shields = 3;
       score = 0;
@@ -426,7 +670,7 @@ export function ApexNitro8({
       shake = 0;
       nextSpawnZ = -48;
       eventText = '';
-      while (nextSpawnZ > -170) spawnWave();
+      while (nextSpawnZ > -175) spawnWave();
       setPhase('playing');
       soundFX.playCarRev();
     };
@@ -452,7 +696,7 @@ export function ApexNitro8({
           playerCar.root.rotation.set(0, elapsed * 0.45, 0);
           playerCar.nitroFlames.visible = false;
         }
-        camera.position.set(0, 2.3, 5.8);
+        camera.position.set(0, 2.25, 5.7);
         camera.fov = 52;
         camera.updateProjectionMatrix();
         camera.lookAt(0, 0.75, 0);
@@ -469,11 +713,11 @@ export function ApexNitro8({
         speed = THREE.MathUtils.damp(speed, targetSpeed, 4.5, delta);
 
         const steerInput = (k.right ? 1 : 0) - (k.left ? 1 : 0);
+        const steerSpeed = 12.5 * (settingsRef.current.touchSensitivity || 1);
         const prevX = playerX;
-        playerX = THREE.MathUtils.clamp(playerX + steerInput * delta * 12.5, -5.0, 5.0);
+        playerX = THREE.MathUtils.clamp(playerX + steerInput * delta * steerSpeed, -5.0, 5.0);
         const latVel = (playerX - prevX) / Math.max(delta, 0.001);
 
-        // Air physics & barrel roll
         if (isAirborne) {
           playerVy -= 26 * delta;
           playerY += playerVy * delta;
@@ -495,6 +739,7 @@ export function ApexNitro8({
         }
 
         const dMove = speed * delta;
+        distanceMeters += dMove * 0.85;
         score += dMove * (boosting ? 2.2 : 1.1);
 
         for (const seg of segments) {
@@ -503,9 +748,8 @@ export function ApexNitro8({
         }
 
         nextSpawnZ += dMove;
-        while (nextSpawnZ > -170) spawnWave();
+        while (nextSpawnZ > -175) spawnWave();
 
-        // Update road objects
         for (let i = roadObjects.length - 1; i >= 0; i--) {
           const obj = roadObjects[i];
           obj.z += dMove;
@@ -544,7 +788,6 @@ export function ApexNitro8({
           }
         }
 
-        // Update AI Traffic & Takedowns
         for (let i = traffic.length - 1; i >= 0; i--) {
           const t = traffic[i];
           if (t.flying) {
@@ -556,7 +799,7 @@ export function ApexNitro8({
             t.mesh.rotation.x += t.rotSpeed * delta;
             t.mesh.rotation.z += t.rotSpeed * delta;
             if (t.mesh.position.z > 18) {
-              scene.remove(t.mesh);
+              removeTrafficCar(t);
               traffic.splice(i, 1);
             }
             continue;
@@ -564,9 +807,12 @@ export function ApexNitro8({
 
           t.z += (speed - t.speed) * delta;
           t.mesh.position.z = t.z;
+          for (const w of t.wheels) {
+            w.rotation.x -= delta * t.speed * 0.8;
+          }
 
           if (t.z > 16) {
-            scene.remove(t.mesh);
+            removeTrafficCar(t);
             traffic.splice(i, 1);
             continue;
           }
@@ -574,7 +820,6 @@ export function ApexNitro8({
           const dx = Math.abs(t.x - playerX);
           const dz = Math.abs(t.z);
 
-          // Near miss check
           if (!t.nearMissed && dz < 2.2 && dx >= 1.85 && dx < 3.1 && playerY < 1.5) {
             t.nearMissed = true;
             score += 100;
@@ -583,10 +828,8 @@ export function ApexNitro8({
             soundFX.playTone(680, 0.1, 'triangle');
           }
 
-          // Collision check
-          if (dx < 1.75 && dz < 3.7 && playerY < 1.4) {
+          if (dx < 1.75 && dz < t.halfLen && playerY < 1.4) {
             if (boosting) {
-              // TAKEDOWN!
               t.flying = true;
               t.vx = (t.x >= playerX ? 1 : -1) * 14;
               t.vy = 14;
@@ -604,19 +847,23 @@ export function ApexNitro8({
               speed = Math.max(30, speed * 0.6);
               setEvent('HULL IMPACT');
               soundFX.playCrash();
-              scene.remove(t.mesh);
+              removeTrafficCar(t);
               traffic.splice(i, 1);
               if (shields <= 0) {
                 phaseRef.current = 'gameover';
                 setPhase('gameover');
-                onFinishRun(Math.floor(score), runCoins);
+                onFinishRun(
+                  Math.floor(score),
+                  runCoins,
+                  Math.floor(distanceMeters),
+                  takedowns,
+                );
                 break;
               }
             }
           }
         }
 
-        // Update Player Car transform
         playerCar.root.position.set(playerX, playerY, 0);
         playerCar.root.visible = invuln <= 0 || Math.floor(elapsed * 16) % 2 === 0;
         playerCar.root.rotation.z = isAirborne
@@ -631,13 +878,23 @@ export function ApexNitro8({
           w.rotation.x -= delta * speed * 0.85;
         }
 
-        // Dynamic Chase Camera
         const sX = settingsRef.current.cameraShake && shake > 0 ? (Math.random() - 0.5) * shake : 0;
         const sY = settingsRef.current.cameraShake && shake > 0 ? (Math.random() - 0.5) * shake : 0;
         camera.position.x = THREE.MathUtils.damp(camera.position.x, playerX * 0.72 + sX, 9, delta);
-        camera.position.y = THREE.MathUtils.damp(camera.position.y, 3.2 + playerY * 0.65 + sY, 8, delta);
+        camera.position.y = THREE.MathUtils.damp(
+          camera.position.y,
+          3.2 + playerY * 0.65 + sY,
+          8,
+          delta,
+        );
         camera.position.z = boosting ? 7.9 : 7.0;
-        camera.fov = THREE.MathUtils.damp(camera.fov, boosting ? 78 : 60 + (speed - 45) * 0.25, 5, delta);
+        const baseFov = settingsRef.current.fov || 75;
+        camera.fov = THREE.MathUtils.damp(
+          camera.fov,
+          boosting ? Math.min(98, baseFov + 12) : Math.max(58, baseFov - 10 + (speed - 45) * 0.22),
+          5,
+          delta,
+        );
         camera.updateProjectionMatrix();
         camera.lookAt(playerX * 0.45, playerY + 0.95, -14);
 
@@ -649,6 +906,7 @@ export function ApexNitro8({
             nitro: Math.round(nitro),
             shields,
             score: Math.floor(score),
+            distance: Math.floor(distanceMeters),
             runCoins,
             takedowns,
             stunts,
@@ -696,10 +954,13 @@ export function ApexNitro8({
 
     return () => {
       disposed = true;
+      carBuildGen++;
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
       window.removeEventListener('resize', onResize);
+      clearEntities();
       renderer.domElement.remove();
+      gltfCar?.dispose();
       carDisposables.forEach((d) => d.dispose());
       disposables.forEach((d) => d.dispose());
       procTextures.dispose();
@@ -708,45 +969,47 @@ export function ApexNitro8({
   }, [onFinishRun]);
 
   return (
-    <div className="relative w-full h-full overflow-hidden bg-[#0b1020] text-slate-100">
+    <div className="relative w-full h-full overflow-hidden bg-[#06080d] text-white">
       <div ref={mountRef} className="absolute inset-0 w-full h-full" />
 
-      {/* Top Bar */}
-      <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between p-4">
+      {/* Responsive Top HUD Bar (fits 360px cleanly with zero clipping) */}
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between gap-2 px-3 py-2.5 sm:px-5 sm:py-4">
         <button
           type="button"
           onClick={onExit}
-          className="pointer-events-auto flex items-center gap-1.5 rounded-lg bg-slate-900/90 border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800 cursor-pointer"
+          className="pointer-events-auto flex items-center gap-1.5 rounded-lg bg-black/85 border border-white/15 px-2.5 py-2 sm:px-3 text-xs font-semibold text-white hover:bg-blue-600/20 hover:border-blue-500/50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
-          <ArrowLeft className="w-4 h-4" />
-          Arcade Hub
+          <ArrowLeft className="w-4 h-4 text-blue-400" />
+          <span className="hidden sm:inline">Arcade Hub</span>
+          <span className="sm:hidden">Hub</span>
         </button>
 
         {phase === 'playing' && (
-          <div className="flex items-center gap-4 rounded-lg bg-[#0b1020]/90 border border-slate-700 px-4 py-2">
-            <div className="flex items-center gap-1.5 font-display text-lg font-bold text-white tabular-nums">
-              <Gauge className="w-4 h-4 text-cyan-400" />
-              <span>{hud.kmh} KM/H</span>
+          <div className="flex items-center gap-2 sm:gap-4 rounded-lg bg-black/85 border border-blue-500/30 px-2.5 py-1.5 sm:px-4 sm:py-2 min-w-0">
+            <div className="flex items-center gap-1 font-display text-sm sm:text-lg font-bold text-white tabular-nums whitespace-nowrap">
+              <Gauge className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-400 shrink-0" />
+              <span>{hud.kmh}</span>
+              <span className="hidden sm:inline text-xs font-medium text-blue-300">KM/H</span>
             </div>
-            <span aria-hidden="true" className="text-slate-700">|</span>
-            <div className="font-display text-lg font-bold text-amber-400 tabular-nums">
+            <span aria-hidden="true" className="text-white/20">|</span>
+            <div className="font-display text-sm sm:text-lg font-bold text-blue-400 tabular-nums whitespace-nowrap">
               {hud.score.toLocaleString()}
             </div>
-            <span aria-hidden="true" className="text-slate-700">|</span>
-            <div className="flex items-center gap-1 text-sm font-bold text-cyan-300 tabular-nums">
-              <Shield className="w-4 h-4" />
+            <span aria-hidden="true" className="text-white/20">|</span>
+            <div className="flex items-center gap-1 text-xs sm:text-sm font-bold text-white tabular-nums whitespace-nowrap">
+              <Shield className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-400" />
               <span>{hud.shields}</span>
             </div>
           </div>
         )}
 
-        <div className="flex items-center gap-3 rounded-lg bg-slate-900/90 border border-slate-700 px-3 py-2 text-xs font-semibold tabular-nums">
-          <span className="flex items-center gap-1 text-slate-200">
-            <Trophy className="w-3.5 h-3.5 text-amber-400" />
+        <div className="flex items-center gap-2 sm:gap-3 rounded-lg bg-black/85 border border-white/15 px-2.5 py-2 sm:px-3 text-[11px] sm:text-xs font-semibold tabular-nums whitespace-nowrap shrink-0">
+          <span className="hidden sm:flex items-center gap-1 text-white">
+            <Trophy className="w-3.5 h-3.5 text-blue-400" />
             {bestScore.toLocaleString()}
           </span>
-          <span className="flex items-center gap-1 text-amber-300">
-            <Coins className="w-3.5 h-3.5" />
+          <span className="flex items-center gap-1 text-blue-300">
+            <Coins className="w-3.5 h-3.5 text-white" />
             {coins.toLocaleString()}
           </span>
         </div>
@@ -754,39 +1017,38 @@ export function ApexNitro8({
 
       {/* Live Event Callout */}
       {phase === 'playing' && hud.eventText && (
-        <div className="pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 z-20 font-display text-xl font-bold tracking-wider text-amber-300">
+        <div className="pointer-events-none fixed top-16 sm:top-20 left-1/2 -translate-x-1/2 z-20 font-display text-lg sm:text-xl font-bold tracking-wider text-blue-300 whitespace-nowrap">
           {hud.eventText}
         </div>
       )}
 
-      {/* Playing Nitro Gauge & Touch Controls */}
+      {/* Playing Nitro Gauge & Touch Steering Pad — non-overlapping at all breakpoints */}
       {phase === 'playing' && (
         <>
-          <div className="pointer-events-none fixed bottom-5 left-5 z-20 w-52 rounded-lg bg-[#0b1020]/90 border border-slate-700 p-3">
-            <div className="flex items-center justify-between text-xs font-semibold">
-              <span className="flex items-center gap-1.5 text-cyan-300">
-                <Flame className="w-4 h-4" />
+          <div className="pointer-events-none fixed bottom-20 left-3 right-3 sm:right-auto sm:bottom-5 sm:left-5 sm:w-56 z-20 rounded-lg bg-black/85 border border-white/15 px-3 py-2 sm:p-3">
+            <div className="flex items-center justify-between text-[11px] sm:text-xs font-semibold">
+              <span className="flex items-center gap-1.5 text-blue-400">
+                <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 NITRO BOOST
               </span>
               <span className="tabular-nums text-white">{hud.nitro}%</span>
             </div>
-            <div className="mt-1.5 h-2 w-full rounded-xs bg-slate-800 overflow-hidden">
-              <div className="h-full bg-cyan-400" style={{width: `${hud.nitro}%`}} />
+            <div className="mt-1 h-1.5 sm:h-2 w-full rounded-xs bg-white/10 overflow-hidden">
+              <div className="h-full bg-blue-500" style={{width: `${hud.nitro}%`}} />
             </div>
-            <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400 tabular-nums">
+            <div className="mt-1 flex items-center justify-between text-[11px] text-slate-300 tabular-nums">
               <span>Takedowns: {hud.takedowns}</span>
               <span>Stunts: {hud.stunts}</span>
             </div>
           </div>
 
-          {/* Touch & Click Steering Pad */}
-          <div className="pointer-events-auto fixed bottom-5 right-5 z-20 flex items-center gap-2">
+          <div className="pointer-events-auto fixed bottom-4 inset-x-3 sm:inset-x-auto sm:bottom-5 sm:right-5 z-20 flex items-center justify-between sm:justify-end gap-2">
             <button
               type="button"
               onPointerDown={() => (keysRef.current.left = true)}
               onPointerUp={() => (keysRef.current.left = false)}
               onPointerLeave={() => (keysRef.current.left = false)}
-              className="w-12 h-12 rounded-lg bg-slate-900/90 border border-slate-700 font-display font-bold text-white active:bg-slate-700 cursor-pointer"
+              className="w-14 h-12 sm:w-12 rounded-lg bg-black/85 border border-white/20 font-display font-bold text-white active:bg-blue-600 cursor-pointer"
             >
               ◀
             </button>
@@ -795,16 +1057,16 @@ export function ApexNitro8({
               onPointerDown={() => (keysRef.current.nitro = true)}
               onPointerUp={() => (keysRef.current.nitro = false)}
               onPointerLeave={() => (keysRef.current.nitro = false)}
-              className="px-4 h-12 rounded-lg bg-cyan-500 hover:bg-cyan-400 font-display text-xs font-bold text-slate-950 cursor-pointer"
+              className="flex-1 sm:flex-none px-5 h-12 rounded-lg bg-blue-600 hover:bg-blue-500 active:bg-blue-400 font-display text-xs font-bold tracking-wider text-white cursor-pointer"
             >
-              NITRO
+              NITRO BOOST
             </button>
             <button
               type="button"
               onPointerDown={() => (keysRef.current.right = true)}
               onPointerUp={() => (keysRef.current.right = false)}
               onPointerLeave={() => (keysRef.current.right = false)}
-              className="w-12 h-12 rounded-lg bg-slate-900/90 border border-slate-700 font-display font-bold text-white active:bg-slate-700 cursor-pointer"
+              className="w-14 h-12 sm:w-12 rounded-lg bg-black/85 border border-white/20 font-display font-bold text-white active:bg-blue-600 cursor-pointer"
             >
               ▶
             </button>
@@ -812,27 +1074,27 @@ export function ApexNitro8({
         </>
       )}
 
-      {/* Garage Menu */}
+      {/* Responsive Garage Drawer */}
       {phase === 'menu' && (
-        <div className="pointer-events-auto fixed bottom-5 left-1/2 -translate-x-1/2 z-20 w-[94vw] max-w-3xl rounded-xl bg-[#0b1020]/94 border border-slate-700 p-4 sm:p-5 shadow-2xl">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800">
+        <div className="pointer-events-auto fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-20 w-[94vw] max-w-3xl max-h-[58vh] flex flex-col rounded-xl bg-[#070a12]/95 border border-white/15 p-3.5 sm:p-5 shadow-2xl">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/10 shrink-0">
             <div>
-              <h2 className="font-display text-xl font-bold text-white">Apex Nitro 8</h2>
-              <p className="text-xs text-slate-400">
-                A / D or Arrows to Steer · Space / Shift for Nitro Takedowns & Air Ramps
+              <h2 className="font-display text-lg sm:text-xl font-bold text-white">Apex Nitro 8</h2>
+              <p className="text-[11px] sm:text-xs text-slate-300">
+                Steer A/D or Arrows · Space / Shift for Nitro Takedowns & Air Ramps
               </p>
             </div>
             <button
               type="button"
               onClick={() => startTriggerRef.current?.()}
-              className="flex items-center gap-2 rounded-lg bg-amber-500 hover:bg-amber-400 px-5 py-2.5 font-display text-sm font-bold text-slate-950 cursor-pointer"
+              className="flex items-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-500 px-5 py-2.5 font-display text-sm font-bold text-white cursor-pointer"
             >
-              <Play className="w-4 h-4 fill-slate-950" />
+              <Play className="w-4 h-4 fill-white" />
               Launch Race
             </button>
           </div>
 
-          <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2.5 overflow-y-auto pr-0.5">
             {CAR_STYLES.map((car) => {
               const owned = unlockedCars.includes(car.id);
               const active = selectedCarId === car.id;
@@ -843,22 +1105,33 @@ export function ApexNitro8({
                   onClick={() => onSelectOrBuyCar(car.id)}
                   className={`rounded-lg p-2.5 text-left border transition-colors cursor-pointer ${
                     active
-                      ? 'bg-slate-800 border-amber-400'
-                      : 'bg-slate-900 border-slate-800 hover:border-slate-600'
+                      ? 'bg-blue-950/60 border-blue-400'
+                      : 'bg-black/60 border-white/10 hover:border-white/30'
                   }`}
                 >
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-4 h-3 rounded-xs" style={{backgroundColor: car.bodyColor}} />
-                    <span className="w-4 h-3 rounded-xs" style={{backgroundColor: car.accentColor}} />
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className="w-4 h-3 rounded-xs border border-white/25"
+                        style={{backgroundColor: car.bodyColor}}
+                      />
+                      <span
+                        className="w-4 h-3 rounded-xs border border-white/25"
+                        style={{backgroundColor: car.accentColor}}
+                      />
+                    </div>
+                    <span className="text-[10px] font-medium text-blue-300">{car.category}</span>
                   </div>
-                  <div className="mt-1.5 font-display text-sm font-bold text-white">{car.name}</div>
+                  <div className="mt-1.5 font-display text-sm font-bold text-white leading-tight">
+                    {car.name}
+                  </div>
                   <div className="mt-1 text-[11px] font-semibold tabular-nums">
                     {active ? (
-                      <span className="text-amber-400">Selected</span>
+                      <span className="text-blue-400">Selected</span>
                     ) : owned ? (
-                      <span className="text-cyan-300">Owned</span>
+                      <span className="text-white/80">Owned</span>
                     ) : (
-                      <span className={coins >= car.cost ? 'text-amber-300' : 'text-slate-500'}>
+                      <span className={coins >= car.cost ? 'text-blue-300' : 'text-slate-500'}>
                         {car.cost} Coins
                       </span>
                     )}
@@ -872,10 +1145,10 @@ export function ApexNitro8({
 
       {/* Game Over Modal */}
       {phase === 'gameover' && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/70 p-4">
-          <div className="w-full max-w-md rounded-xl bg-slate-900 border border-slate-700 p-6 shadow-2xl">
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/75 p-4">
+          <div className="w-full max-w-md rounded-xl bg-[#070a12] border border-white/15 p-6 shadow-2xl">
             <h2 className="font-display text-2xl font-bold text-white">Race Finished</h2>
-            <div className="mt-4 grid grid-cols-3 gap-3 border-y border-slate-800 py-4">
+            <div className="mt-4 grid grid-cols-3 gap-3 border-y border-white/10 py-4">
               <div>
                 <div className="text-xs text-slate-400">Score</div>
                 <div className="font-display text-xl font-bold text-white tabular-nums">
@@ -884,13 +1157,13 @@ export function ApexNitro8({
               </div>
               <div>
                 <div className="text-xs text-slate-400">Takedowns</div>
-                <div className="font-display text-xl font-bold text-cyan-300 tabular-nums">
+                <div className="font-display text-xl font-bold text-blue-400 tabular-nums">
                   {hud.takedowns}
                 </div>
               </div>
               <div>
                 <div className="text-xs text-slate-400">Coins</div>
-                <div className="font-display text-xl font-bold text-amber-300 tabular-nums">
+                <div className="font-display text-xl font-bold text-white tabular-nums">
                   +{hud.runCoins}
                 </div>
               </div>
@@ -899,7 +1172,7 @@ export function ApexNitro8({
               <button
                 type="button"
                 onClick={() => startTriggerRef.current?.()}
-                className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-amber-500 hover:bg-amber-400 py-2.5 font-display text-sm font-bold text-slate-950 cursor-pointer"
+                className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-500 py-2.5 font-display text-sm font-bold text-white cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
                 Race Again
@@ -907,7 +1180,7 @@ export function ApexNitro8({
               <button
                 type="button"
                 onClick={() => setPhase('menu')}
-                className="flex-1 rounded-lg bg-slate-800 hover:bg-slate-700 py-2.5 text-sm font-semibold text-white cursor-pointer"
+                className="flex-1 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 py-2.5 text-sm font-semibold text-white cursor-pointer"
               >
                 Garage
               </button>

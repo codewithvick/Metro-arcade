@@ -1,11 +1,16 @@
 import {useCallback, useEffect, useState} from 'react';
 import {ArcadeHub, type GameId} from './components/ArcadeHub';
+import {ArmoryView} from './components/ArmoryView';
 import {MetroSprintView} from './components/MetroSprintView';
 import {SettingsModal} from './components/SettingsModal';
+import {StatsModal} from './components/StatsModal';
+import {StoryCodexModal} from './components/StoryCodexModal';
+import {preloadOfflineModels} from './game/gltfAssets';
 import {
   CAR_STYLES,
   CHARACTER_SKINS,
   DEFAULT_PROGRESS,
+  DEFAULT_SETTINGS,
   HOVERBOARD_PACK_COST,
   HOVERBOARD_STYLES,
   MAX_UPGRADE_LEVEL,
@@ -14,41 +19,29 @@ import {
   saveProgress,
 } from './game/skins';
 import {soundFX} from './game/sound';
-import type {GameSettings, PlayerProgress, PowerUpType} from './game/types';
+import type {GameSettings, PlayerProgress, PowerUpType, WeaponId} from './game/types';
 import {ApexNitro8} from './games/ApexNitro8';
-import {CircuitMatch} from './games/CircuitMatch';
+import {CallOfStrikeFPS} from './games/CallOfStrikeFPS';
+import {CircuitRace3D} from './games/CircuitRace3D';
 import {DetectiveGame} from './games/DetectiveGame';
-import {NeonBreaker} from './games/NeonBreaker';
-import {PulseSnake} from './games/PulseSnake';
-import {ShadowTiles} from './games/ShadowTiles';
-import {SkylineFlier} from './games/SkylineFlier';
-import {Vault2048} from './games/Vault2048';
-import {VectorArena} from './games/VectorArena';
 
 export default function App() {
   const [progress, setProgress] = useState<PlayerProgress>(() => loadProgress());
   const [activeGame, setActiveGame] = useState<GameId | null>(null);
+  const [showArmory, setShowArmory] = useState(false);
+  const [showStory, setShowStory] = useState(false);
+  const [showStats, setShowStats] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+
+  useEffect(() => {
+    preloadOfflineModels();
+  }, []);
 
   useEffect(() => {
     saveProgress(progress);
     soundFX.setEnabled(progress.soundEnabled);
     soundFX.setVolume(progress.settings.soundVolume);
   }, [progress]);
-
-  const handleFinishArcadeGame = useCallback(
-    (gameId: string, score: number, coinsEarned: number) => {
-      setProgress((prev) => ({
-        ...prev,
-        coins: prev.coins + coinsEarned,
-        gameScores: {
-          ...prev.gameScores,
-          [gameId]: Math.max(prev.gameScores[gameId] || 0, score),
-        },
-      }));
-    },
-    [],
-  );
 
   const handleCaseSolved = useCallback(
     (caseId: string, scoreEarned: number, coinsEarned: number) => {
@@ -160,6 +153,29 @@ export default function App() {
     });
   }, []);
 
+  const handleSelectWeapon = useCallback((weaponId: WeaponId) => {
+    soundFX.playLaneSwitch();
+    setProgress((prev) => ({...prev, selectedWeaponId: weaponId}));
+  }, []);
+
+  const handleUpgradeWeapon = useCallback((weaponId: WeaponId) => {
+    setProgress((prev) => {
+      const level = prev.weaponUpgrades[weaponId] || 0;
+      if (level >= MAX_UPGRADE_LEVEL) return prev;
+      const cost = getUpgradeCost(level);
+      if (prev.coins < cost) return prev;
+      soundFX.playUnlock();
+      return {
+        ...prev,
+        coins: prev.coins - cost,
+        weaponUpgrades: {
+          ...prev.weaponUpgrades,
+          [weaponId]: level + 1,
+        },
+      };
+    });
+  }, []);
+
   const handleToggleSound = useCallback(() => {
     setProgress((prev) => ({
       ...prev,
@@ -178,22 +194,50 @@ export default function App() {
     setProgress({
       ...DEFAULT_PROGRESS,
       upgrades: {...DEFAULT_PROGRESS.upgrades},
-      settings: {...DEFAULT_PROGRESS.settings},
+      weaponUpgrades: {...DEFAULT_PROGRESS.weaponUpgrades},
+      settings: {...DEFAULT_SETTINGS},
       gameScores: {},
       solvedCases: [],
     });
     soundFX.playLaneSwitch();
   }, []);
 
-  const exitToHub = useCallback(() => setActiveGame(null), []);
+  const exitToHub = useCallback(() => {
+    setActiveGame(null);
+    setShowArmory(false);
+  }, []);
 
   return (
-    <div className="w-full h-full bg-[#0b1020] text-slate-100">
-      {!activeGame && (
+    <div className="w-full h-full bg-[#060912] text-white">
+      {!activeGame && !showArmory && (
         <ArcadeHub
           progress={progress}
-          onSelectGame={setActiveGame}
+          onSelectGame={(id) => {
+            setShowArmory(false);
+            setActiveGame(id);
+          }}
+          onOpenArmory={() => setShowArmory(true)}
+          onOpenStory={() => setShowStory(true)}
+          onOpenStats={() => setShowStats(true)}
           onOpenSettings={() => setShowSettings(true)}
+        />
+      )}
+
+      {showArmory && !activeGame && (
+        <ArmoryView
+          progress={progress}
+          onSelectOrBuySkin={handleSelectOrBuySkin}
+          onSelectOrBuyCar={handleSelectOrBuyCar}
+          onSelectOrBuyBoard={handleSelectOrBuyBoard}
+          onBuyHoverboardPack={handleBuyHoverboardPack}
+          onUpgradePowerUp={handleUpgradePowerUp}
+          onSelectWeapon={handleSelectWeapon}
+          onUpgradeWeapon={handleUpgradeWeapon}
+          onLaunchRunner={() => {
+            setShowArmory(false);
+            setActiveGame('metro-sprint');
+          }}
+          onExit={() => setShowArmory(false)}
         />
       )}
 
@@ -201,13 +245,13 @@ export default function App() {
         <MetroSprintView
           progress={progress}
           onUpdateProgress={setProgress}
-          onSelectOrBuySkin={handleSelectOrBuySkin}
-          onSelectOrBuyBoard={handleSelectOrBuyBoard}
-          onSelectOrBuyCar={handleSelectOrBuyCar}
-          onBuyHoverboardPack={handleBuyHoverboardPack}
-          onUpgradePowerUp={handleUpgradePowerUp}
           onToggleSound={handleToggleSound}
           onOpenSettings={() => setShowSettings(true)}
+          onOpenArmory={() => {
+            setActiveGame(null);
+            setShowArmory(true);
+          }}
+          onOpenStory={() => setShowStory(true)}
           onExit={exitToHub}
         />
       )}
@@ -220,7 +264,66 @@ export default function App() {
           selectedCarId={progress.selectedCarId}
           settings={progress.settings}
           onSelectOrBuyCar={handleSelectOrBuyCar}
-          onFinishRun={(s, c) => handleFinishArcadeGame('apex-nitro', s, c)}
+          onFinishRun={(score, coinsEarned, distanceMeters, takedowns) =>
+            setProgress((prev) => ({
+              ...prev,
+              coins: prev.coins + coinsEarned,
+              totalDistance: prev.totalDistance + distanceMeters,
+              totalTakedowns: prev.totalTakedowns + takedowns,
+              gameScores: {
+                ...prev.gameScores,
+                'apex-nitro': Math.max(prev.gameScores['apex-nitro'] || 0, score),
+              },
+            }))
+          }
+          onExit={exitToHub}
+        />
+      )}
+
+      {activeGame === 'cobalt-gp' && (
+        <CircuitRace3D
+          bestScore={progress.gameScores['cobalt-gp'] || 0}
+          coins={progress.coins}
+          unlockedCars={progress.unlockedCars}
+          selectedCarId={progress.selectedCarId}
+          settings={progress.settings}
+          onSelectOrBuyCar={handleSelectOrBuyCar}
+          onFinishRun={(score, coinsEarned, distanceMeters, wonRace) =>
+            setProgress((prev) => ({
+              ...prev,
+              coins: prev.coins + coinsEarned,
+              totalDistance: prev.totalDistance + distanceMeters,
+              raceWins: prev.raceWins + (wonRace ? 1 : 0),
+              gameScores: {
+                ...prev.gameScores,
+                'cobalt-gp': Math.max(prev.gameScores['cobalt-gp'] || 0, score),
+              },
+            }))
+          }
+          onExit={exitToHub}
+        />
+      )}
+
+      {activeGame === 'strike-fps' && (
+        <CallOfStrikeFPS
+          bestScore={progress.gameScores['strike-fps'] || 0}
+          coins={progress.coins}
+          selectedWeaponId={progress.selectedWeaponId}
+          weaponUpgrades={progress.weaponUpgrades}
+          settings={progress.settings}
+          onSelectWeapon={handleSelectWeapon}
+          onOpenSettings={() => setShowSettings(true)}
+          onFinishRun={(score, coinsEarned, eliminations) =>
+            setProgress((prev) => ({
+              ...prev,
+              coins: prev.coins + coinsEarned,
+              totalEliminations: prev.totalEliminations + eliminations,
+              gameScores: {
+                ...prev.gameScores,
+                'strike-fps': Math.max(prev.gameScores['strike-fps'] || 0, score),
+              },
+            }))
+          }
           onExit={exitToHub}
         />
       )}
@@ -234,67 +337,19 @@ export default function App() {
         />
       )}
 
-      {activeGame === 'vector-arena' && (
-        <VectorArena
-          bestScore={progress.gameScores['vector-arena'] || 0}
-          coins={progress.coins}
-          onFinishRun={(s, c) => handleFinishArcadeGame('vector-arena', s, c)}
-          onExit={exitToHub}
+      {showStory && (
+        <StoryCodexModal
+          progress={progress}
+          onLaunchGame={(id) => {
+            setShowArmory(false);
+            setActiveGame(id);
+          }}
+          onClose={() => setShowStory(false)}
         />
       )}
 
-      {activeGame === 'neon-breaker' && (
-        <NeonBreaker
-          bestScore={progress.gameScores['neon-breaker'] || 0}
-          coins={progress.coins}
-          onFinishRun={(s, c) => handleFinishArcadeGame('neon-breaker', s, c)}
-          onExit={exitToHub}
-        />
-      )}
-
-      {activeGame === 'skyline-flier' && (
-        <SkylineFlier
-          bestScore={progress.gameScores['skyline-flier'] || 0}
-          coins={progress.coins}
-          onFinishRun={(s, c) => handleFinishArcadeGame('skyline-flier', s, c)}
-          onExit={exitToHub}
-        />
-      )}
-
-      {activeGame === 'circuit-flow' && (
-        <CircuitMatch
-          bestScore={progress.gameScores['circuit-flow'] || 0}
-          coins={progress.coins}
-          onFinishRun={(s, c) => handleFinishArcadeGame('circuit-flow', s, c)}
-          onExit={exitToHub}
-        />
-      )}
-
-      {activeGame === 'pulse-tiles' && (
-        <ShadowTiles
-          bestScore={progress.gameScores['pulse-tiles'] || 0}
-          coins={progress.coins}
-          onFinishRun={(s, c) => handleFinishArcadeGame('pulse-tiles', s, c)}
-          onExit={exitToHub}
-        />
-      )}
-
-      {activeGame === 'vault-2048' && (
-        <Vault2048
-          bestScore={progress.gameScores['vault-2048'] || 0}
-          coins={progress.coins}
-          onFinishRun={(s, c) => handleFinishArcadeGame('vault-2048', s, c)}
-          onExit={exitToHub}
-        />
-      )}
-
-      {activeGame === 'pulse-snake' && (
-        <PulseSnake
-          bestScore={progress.gameScores['pulse-snake'] || 0}
-          coins={progress.coins}
-          onFinishRun={(s, c) => handleFinishArcadeGame('pulse-snake', s, c)}
-          onExit={exitToHub}
-        />
+      {showStats && (
+        <StatsModal progress={progress} onClose={() => setShowStats(false)} />
       )}
 
       {showSettings && (

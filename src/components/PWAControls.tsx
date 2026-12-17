@@ -16,9 +16,9 @@ export function PWAInstallButton() {
       <button
         type="button"
         onClick={() => void install()}
-        className="flex items-center gap-1.5 rounded-lg bg-slate-800 border border-slate-600/80 px-3 py-2 text-xs font-semibold text-slate-100 hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+        className="flex items-center gap-1.5 rounded-lg bg-[#0d1424] border border-white/15 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-950 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-400"
       >
-        <Download className="w-3.5 h-3.5 text-amber-400" />
+        <Download className="w-3.5 h-3.5 text-blue-400" />
         Install Offline App
       </button>
     );
@@ -30,15 +30,15 @@ export function PWAInstallButton() {
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className="flex items-center gap-1.5 rounded-lg bg-slate-800 border border-slate-600/80 px-3 py-2 text-xs font-semibold text-slate-100 hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+          className="flex items-center gap-1.5 rounded-lg bg-[#0d1424] border border-white/15 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-950 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-400"
         >
-          <Smartphone className="w-3.5 h-3.5 text-amber-400" />
+          <Smartphone className="w-3.5 h-3.5 text-blue-400" />
           Install on iOS
         </button>
 
         {showIOSGuide && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-            <div className="w-full max-w-sm rounded-xl bg-slate-900 border border-slate-700 p-6 shadow-2xl">
+            <div className="w-full max-w-sm rounded-xl bg-[#070b14] border border-white/15 p-6 shadow-2xl">
               <h3 className="font-display text-lg font-bold text-white">
                 Play Offline on iPhone / iPad
               </h3>
@@ -50,7 +50,7 @@ export function PWAInstallButton() {
               <button
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
-                className="mt-5 w-full rounded-lg bg-amber-500 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-400 transition-colors cursor-pointer"
+                className="mt-5 w-full rounded-lg bg-blue-600 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 transition-colors cursor-pointer"
               >
                 Got It
               </button>
@@ -69,7 +69,7 @@ export function OfflineStatusNotice() {
   if (isOnline) return null;
 
   return (
-    <div className="flex items-center gap-1.5 text-xs font-medium text-amber-300 whitespace-nowrap shrink-0">
+    <div className="flex items-center gap-1.5 text-xs font-medium text-blue-300 whitespace-nowrap shrink-0">
       <WifiOff className="w-3.5 h-3.5" />
       <span>Offline Mode · Cached</span>
     </div>

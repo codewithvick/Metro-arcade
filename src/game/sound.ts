@@ -235,6 +235,25 @@ class SoundSynthesizer {
     osc.start(now);
     osc.stop(now + duration + 0.01);
   }
+
+  playBeepSequence(freqs: number[], stepSec = 0.08, duration = 0.09): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    freqs.forEach((f, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      const t = now + idx * stepSec;
+      osc.frequency.setValueAtTime(f, t);
+      gain.gain.setValueAtTime(this.v(0.09), t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + duration + 0.01);
+    });
+  }
 }
 
 export const soundFX = new SoundSynthesizer();

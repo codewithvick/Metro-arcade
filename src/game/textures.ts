@@ -61,7 +61,7 @@ function createTrackBedTexture(maxAnisotropy: number): THREE.CanvasTexture {
     }
   }
 
-  ctx.fillStyle = 'rgba(6, 182, 212, 0.16)';
+  ctx.fillStyle = 'rgba(59, 130, 246, 0.25)';
   ctx.fillRect(175, 0, 6, 512);
   ctx.fillRect(331, 0, 6, 512);
 
@@ -74,27 +74,27 @@ function createPlatformConcreteTexture(maxAnisotropy: number): THREE.CanvasTextu
   canvas.height = 512;
   const ctx = canvas.getContext('2d')!;
 
-  ctx.fillStyle = '#2d3748';
+  ctx.fillStyle = '#18202c';
   ctx.fillRect(0, 0, 256, 512);
 
   for (let i = 0; i < 1600; i++) {
     const x = (i * 53) % 256;
     const y = (i * 131) % 512;
-    const v = 40 + (i % 24);
-    ctx.fillStyle = `rgb(${v}, ${v + 8}, ${v + 18})`;
+    const v = 28 + (i % 20);
+    ctx.fillStyle = `rgb(${v}, ${v + 6}, ${v + 16})`;
     ctx.fillRect(x, y, 2, 2);
   }
 
   for (let y = 0; y < 512; y += 128) {
-    ctx.fillStyle = '#1e293b';
+    ctx.fillStyle = '#0f172a';
     ctx.fillRect(0, y, 256, 4);
   }
 
-  ctx.fillStyle = '#f59e0b';
-  ctx.fillRect(0, 0, 22, 512);
-  ctx.fillStyle = '#b45309';
+  ctx.fillStyle = '#2563eb';
+  ctx.fillRect(0, 0, 20, 512);
+  ctx.fillStyle = '#f8fafc';
   for (let y = 8; y < 512; y += 24) {
-    ctx.fillRect(4, y, 14, 12);
+    ctx.fillRect(4, y, 12, 12);
   }
 
   return configureColorTexture(canvas, maxAnisotropy, 1, 4);
@@ -109,7 +109,7 @@ function createBarrierStripeTexture(maxAnisotropy: number): THREE.CanvasTexture 
   ctx.fillStyle = '#f8fafc';
   ctx.fillRect(0, 0, 256, 64);
 
-  ctx.fillStyle = '#ef4444';
+  ctx.fillStyle = '#1d4ed8';
   for (let x = -64; x < 320; x += 64) {
     ctx.beginPath();
     ctx.moveTo(x, 0);
@@ -133,20 +133,20 @@ function createTrainSideTexture(
   canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
 
-  ctx.fillStyle = '#cbd5e1';
+  ctx.fillStyle = '#e2e8f0';
   ctx.fillRect(0, 0, 512, 256);
 
   ctx.fillStyle = bodyColor;
   ctx.fillRect(0, 128, 512, 128);
 
   ctx.fillStyle = stripeColor;
-  ctx.fillRect(0, 118, 512, 20);
+  ctx.fillRect(0, 118, 512, 18);
 
   for (let x = 24; x < 480; x += 116) {
-    ctx.fillStyle = '#0f172a';
+    ctx.fillStyle = '#090d16';
     ctx.fillRect(x, 42, 76, 62);
-    ctx.fillStyle = '#38bdf8';
-    ctx.globalAlpha = 0.25;
+    ctx.fillStyle = '#60a5fa';
+    ctx.globalAlpha = 0.28;
     ctx.beginPath();
     ctx.moveTo(x + 6, 46);
     ctx.lineTo(x + 34, 46);
@@ -160,7 +160,7 @@ function createTrainSideTexture(
     ctx.fillRect(x + 88, 30, 3, 214);
   }
 
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+  ctx.fillStyle = 'rgba(9, 13, 22, 0.4)';
   ctx.fillRect(0, 232, 512, 24);
 
   return configureColorTexture(canvas, maxAnisotropy, 1, 1);
@@ -180,13 +180,13 @@ function createBuildingFacadeTexture(
   ctx.fillStyle = wallColor;
   ctx.fillRect(0, 0, 256, 512);
 
-  // Vertical architectural ribs
-  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  // Vertical architectural mullions
+  ctx.fillStyle = 'rgba(0,0,0,0.34)';
   ctx.fillRect(0, 0, 10, 512);
   ctx.fillRect(123, 0, 10, 512);
   ctx.fillRect(246, 0, 10, 512);
 
-  // Lit floor dividers & cyber trim
+  // Lit office curtain-wall bays & clean metallic trim
   for (let row = 0; row < 16; row++) {
     if (row % 4 === 0) {
       ctx.fillStyle = trimColor;
@@ -194,7 +194,7 @@ function createBuildingFacadeTexture(
     }
     for (let col = 0; col < 6; col++) {
       const seed = (row * 17 + col * 31) % 11;
-      ctx.fillStyle = seed < 5 ? litColor : seed < 8 ? '#1e293b' : '#0b1020';
+      ctx.fillStyle = seed < 4 ? litColor : seed < 8 ? '#1e293b' : '#090d16';
       ctx.fillRect(18 + col * 38, 10 + row * 32, 22, 18);
     }
   }
@@ -225,12 +225,12 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   const trackBed = createTrackBedTexture(maxAnisotropy);
   const platformConcrete = createPlatformConcreteTexture(maxAnisotropy);
   const barrierStripes = createBarrierStripeTexture(maxAnisotropy);
-  const trainSideBlue = createTrainSideTexture(maxAnisotropy, '#1d4ed8', '#f59e0b');
-  const trainSideCrimson = createTrainSideTexture(maxAnisotropy, '#b91c1c', '#fde047');
-  const trainSideAmber = createTrainSideTexture(maxAnisotropy, '#0f766e', '#38bdf8');
-  const buildingFacadeA = createBuildingFacadeTexture(maxAnisotropy, '#182034', '#fde047', '#06b6d4');
-  const buildingFacadeB = createBuildingFacadeTexture(maxAnisotropy, '#131b2e', '#38bdf8', '#ec4899');
-  const buildingFacadeC = createBuildingFacadeTexture(maxAnisotropy, '#1f1b2e', '#f59e0b', '#a855f7');
+  const trainSideBlue = createTrainSideTexture(maxAnisotropy, '#1d4ed8', '#ffffff');
+  const trainSideCrimson = createTrainSideTexture(maxAnisotropy, '#0f172a', '#38bdf8');
+  const trainSideAmber = createTrainSideTexture(maxAnisotropy, '#334155', '#60a5fa');
+  const buildingFacadeA = createBuildingFacadeTexture(maxAnisotropy, '#0a0f1c', '#dbeafe', '#2563eb');
+  const buildingFacadeB = createBuildingFacadeTexture(maxAnisotropy, '#111827', '#93c5fd', '#38bdf8');
+  const buildingFacadeC = createBuildingFacadeTexture(maxAnisotropy, '#0f172a', '#f8fafc', '#1d4ed8');
   const contactShadow = createRadialTexture('rgba(0,0,0,0.65)', 'rgba(0,0,0,0)');
   const sparkGlow = createRadialTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0)');
 

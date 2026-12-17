@@ -608,14 +608,14 @@ export function buildSubwayTrain(
   );
   const frontMat = track(
     new THREE.MeshStandardMaterial({
-      color: variant === 0 ? 0x1e3a8a : variant === 1 ? 0x991b1b : 0x115e59,
+      color: variant === 0 ? 0x1e40af : variant === 1 ? 0x0f172a : 0x334155,
       roughness: 0.3,
       metalness: 0.6,
     }),
   );
   const glassMat = track(
     new THREE.MeshStandardMaterial({
-      color: 0x0f172a,
+      color: 0x090d16,
       roughness: 0.12,
       metalness: 0.85,
     }),
@@ -627,47 +627,105 @@ export function buildSubwayTrain(
       metalness: 0.4,
     }),
   );
-  const headlightMat = track(new THREE.MeshBasicMaterial({color: 0xfef08a}));
+  const headlightMat = track(new THREE.MeshBasicMaterial({color: 0xf8fafc}));
 
   const length = 14;
   const width = 2.24;
   const bodyHeight = 2.85;
 
-  const chassis = new THREE.Mesh(track(new THREE.BoxGeometry(width * 0.9, 0.36, length * 0.96)), darkMetalMat);
-  chassis.position.set(0, 0.18, 0);
+  const chassis = new THREE.Mesh(
+    track(new THREE.BoxGeometry(width * 0.9, 0.36, length * 0.96)),
+    darkMetalMat,
+  );
+  chassis.position.set(0, 0.24, 0);
   chassis.castShadow = true;
   chassis.receiveShadow = true;
   group.add(chassis);
+
+  // 3D Bogie Trucks & Rotating-Style Steel Wheels
+  const bogieWheelGeo = track(new THREE.CylinderGeometry(0.28, 0.28, 0.14, 14));
+  bogieWheelGeo.rotateZ(Math.PI / 2);
+  const wheelRimMat = track(
+    new THREE.MeshStandardMaterial({color: 0x94a3b8, roughness: 0.28, metalness: 0.88}),
+  );
+  for (const bogieZ of [-4.6, 0, 4.6]) {
+    const truck = new THREE.Mesh(track(new THREE.BoxGeometry(2.02, 0.22, 1.85)), darkMetalMat);
+    truck.position.set(0, 0.24, bogieZ);
+    group.add(truck);
+    for (const sideX of [-1.02, 1.02]) {
+      for (const axleOff of [-0.55, 0.55]) {
+        const wheel = new THREE.Mesh(bogieWheelGeo, wheelRimMat);
+        wheel.position.set(sideX, 0.28, bogieZ + axleOff);
+        group.add(wheel);
+      }
+    }
+  }
 
   const body = new THREE.Mesh(
     track(new THREE.BoxGeometry(width, bodyHeight, length)),
     [sideMat, sideMat, roofMat, darkMetalMat, frontMat, frontMat],
   );
-  body.position.set(0, 0.35 + bodyHeight / 2, 0);
+  body.position.set(0, 0.38 + bodyHeight / 2, 0);
   body.castShadow = true;
   body.receiveShadow = true;
   group.add(body);
 
-  const hvacGeo = track(new THREE.BoxGeometry(1.3, 0.18, 2.2));
-  for (const zOff of [-4.2, 0, 4.2]) {
+  // Sculpted 3D Nose Cowl + Glowing Route Header (+Z front facing oncoming player)
+  const noseCowl = new THREE.Mesh(
+    track(new THREE.BoxGeometry(width * 0.94, 1.25, 0.55)),
+    frontMat,
+  );
+  noseCowl.position.set(0, 1.08, length / 2 + 0.2);
+  noseCowl.rotation.x = -0.14;
+  group.add(noseCowl);
+
+  const routeSignMat = track(new THREE.MeshBasicMaterial({color: 0x38bdf8}));
+  const routeHeader = new THREE.Mesh(track(new THREE.BoxGeometry(1.45, 0.24, 0.14)), routeSignMat);
+  routeHeader.position.set(0, 2.95, length / 2 + 0.04);
+  group.add(routeHeader);
+
+  // 3D Roof HVAC Pods & Articulated Pantograph Frame
+  const hvacGeo = track(new THREE.BoxGeometry(1.36, 0.24, 2.2));
+  for (const zOff of [-4.2, 4.2]) {
     const hvac = new THREE.Mesh(hvacGeo, darkMetalMat);
-    hvac.position.set(0, 3.29, zOff);
+    hvac.position.set(0, 3.35, zOff);
     group.add(hvac);
   }
+  const pantoBase = new THREE.Mesh(track(new THREE.BoxGeometry(1.1, 0.12, 1.2)), darkMetalMat);
+  pantoBase.position.set(0, 3.3, 0);
+  group.add(pantoBase);
+  const pantoArmGeo = track(new THREE.BoxGeometry(0.08, 0.72, 0.08));
+  for (const px of [-0.36, 0.36]) {
+    const arm = new THREE.Mesh(pantoArmGeo, wheelRimMat);
+    arm.position.set(px, 3.6, -0.12);
+    arm.rotation.x = 0.42;
+    group.add(arm);
+  }
+  const pantoShoe = new THREE.Mesh(track(new THREE.BoxGeometry(1.45, 0.08, 0.16)), routeSignMat);
+  pantoShoe.position.set(0, 3.92, -0.25);
+  group.add(pantoShoe);
 
-  const windshield = new THREE.Mesh(track(new THREE.BoxGeometry(1.68, 0.92, 0.12)), glassMat);
-  windshield.position.set(0, 2.22, length / 2 + 0.02);
+  // Side 3D Door Frame Ribs
+  const ribGeo = track(new THREE.BoxGeometry(2.3, 2.2, 0.12));
+  for (const dz of [-4.8, -1.6, 1.6, 4.8]) {
+    const rib = new THREE.Mesh(ribGeo, darkMetalMat);
+    rib.position.set(0, 1.62, dz);
+    group.add(rib);
+  }
+
+  const windshield = new THREE.Mesh(track(new THREE.BoxGeometry(1.68, 0.92, 0.14)), glassMat);
+  windshield.position.set(0, 2.22, length / 2 + 0.04);
   group.add(windshield);
 
-  const bumper = new THREE.Mesh(track(new THREE.BoxGeometry(2.3, 0.34, 0.4)), darkMetalMat);
-  bumper.position.set(0, 0.45, length / 2 + 0.12);
+  const bumper = new THREE.Mesh(track(new THREE.BoxGeometry(2.32, 0.34, 0.48)), darkMetalMat);
+  bumper.position.set(0, 0.48, length / 2 + 0.22);
   group.add(bumper);
 
-  const lampGeo = track(new THREE.CylinderGeometry(0.14, 0.14, 0.08, 12));
+  const lampGeo = track(new THREE.CylinderGeometry(0.14, 0.14, 0.1, 12));
   lampGeo.rotateX(Math.PI / 2);
   for (const xOff of [-0.68, 0.68]) {
     const lamp = new THREE.Mesh(lampGeo, headlightMat);
-    lamp.position.set(xOff, 0.95, length / 2 + 0.04);
+    lamp.position.set(xOff, 0.98, length / 2 + 0.32);
     group.add(lamp);
   }
 
@@ -768,7 +826,7 @@ export function buildBarrier(
     beam.castShadow = true;
     group.add(beam);
 
-    const arrowMat = track(new THREE.MeshBasicMaterial({color: 0xf59e0b}));
+    const arrowMat = track(new THREE.MeshBasicMaterial({color: 0x38bdf8}));
     const arrowBar = new THREE.Mesh(track(new THREE.BoxGeometry(1.5, 0.14, 0.28)), arrowMat);
     arrowBar.position.set(0, 1.56, 0);
     group.add(arrowBar);
@@ -782,7 +840,7 @@ export function buildBarrier(
     sign.position.set(0, 1.9, 0);
     group.add(sign);
 
-    const beaconMat = track(new THREE.MeshBasicMaterial({color: 0xef4444}));
+    const beaconMat = track(new THREE.MeshBasicMaterial({color: 0x60a5fa}));
     for (const xOff of [-0.75, 0.75]) {
       const beacon = new THREE.Mesh(track(new THREE.CylinderGeometry(0.11, 0.13, 0.2, 10)), beaconMat);
       beacon.position.set(xOff, 2.55, 0);
@@ -983,26 +1041,82 @@ export function buildTrackSegment(
     }),
   );
   const platformGeo = track(new THREE.BoxGeometry(4.2, 0.75, segmentLength));
+  const steelFrameMat = track(
+    new THREE.MeshStandardMaterial({color: 0x0f172a, roughness: 0.35, metalness: 0.8}),
+  );
+  const whiteTrimMat = track(
+    new THREE.MeshStandardMaterial({color: 0xf8fafc, roughness: 0.3, metalness: 0.4}),
+  );
+  const cobaltEmissiveMat = track(new THREE.MeshBasicMaterial({color: 0x2563eb}));
+  const skyEmissiveMat = track(new THREE.MeshBasicMaterial({color: 0x38bdf8}));
+
   for (const side of [-1, 1]) {
     const plat = new THREE.Mesh(platformGeo, platformMat);
     plat.position.set(side * 6.9, 0.375, 0);
     plat.receiveShadow = true;
     group.add(plat);
+
+    // 3D Station Platform Commuter Shelter Stand + Bench + Digital Display Kiosk
+    const standGroup = new THREE.Group();
+    standGroup.position.set(side * 6.9, 0.75, -segmentLength * 0.15);
+    for (const postZ of [-3.2, 3.2]) {
+      const post = new THREE.Mesh(track(new THREE.BoxGeometry(0.22, 3.3, 0.22)), steelFrameMat);
+      post.position.set(side * 0.65, 1.65, postZ);
+      standGroup.add(post);
+    }
+    const canopyRoof = new THREE.Mesh(track(new THREE.BoxGeometry(2.6, 0.16, 8.2)), whiteTrimMat);
+    canopyRoof.position.set(0, 3.35, 0);
+    canopyRoof.rotation.z = side * -0.08;
+    standGroup.add(canopyRoof);
+
+    const canopyStripe = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 0.18, 8.22)), cobaltEmissiveMat);
+    canopyStripe.position.set(-side * 1.25, 3.28, 0);
+    standGroup.add(canopyStripe);
+
+    // Ticket Stand / Kiosk Counter & Glowing Screen
+    const kioskBase = new THREE.Mesh(track(new THREE.BoxGeometry(1.1, 1.15, 2.2)), steelFrameMat);
+    kioskBase.position.set(side * 0.45, 0.58, 0);
+    standGroup.add(kioskBase);
+
+    const kioskScreen = new THREE.Mesh(track(new THREE.BoxGeometry(0.1, 0.72, 1.6)), skyEmissiveMat);
+    kioskScreen.position.set(side * 0.05, 1.55, 0);
+    standGroup.add(kioskScreen);
+
+    group.add(standGroup);
+
+    // 3D Trackside Signal Sign Post
+    if (variantIndex % 2 === 0) {
+      const sigPost = new THREE.Mesh(track(new THREE.CylinderGeometry(0.08, 0.1, 3.6, 8)), steelFrameMat);
+      sigPost.position.set(side * 4.95, 1.8, 5.2);
+      group.add(sigPost);
+
+      const sigHead = new THREE.Mesh(track(new THREE.BoxGeometry(0.45, 1.05, 0.25)), steelFrameMat);
+      sigHead.position.set(side * 4.95, 3.25, 5.2);
+      group.add(sigHead);
+
+      const sigLight = new THREE.Mesh(
+        track(new THREE.CylinderGeometry(0.11, 0.11, 0.28, 10)),
+        side < 0 ? skyEmissiveMat : cobaltEmissiveMat,
+      );
+      sigLight.rotation.x = Math.PI / 2;
+      sigLight.position.set(side * 4.95, 3.45, 5.2);
+      group.add(sigLight);
+    }
   }
 
-  // Overhead Brass-Steel Arcane Viaduct Arch
+  // Overhead Cobalt-Steel Transit Viaduct Arch + 3D Overhead Direction Signs
   const gantryMat = track(
     new THREE.MeshStandardMaterial({
-      color: 0x334155,
-      roughness: 0.42,
+      color: 0x1e293b,
+      roughness: 0.4,
       metalness: 0.78,
     }),
   );
   const brassMat = track(
     new THREE.MeshStandardMaterial({
-      color: 0xd97706,
-      roughness: 0.28,
-      metalness: 0.88,
+      color: 0x3b82f6,
+      roughness: 0.26,
+      metalness: 0.85,
     }),
   );
   const pillarGeo = track(new THREE.BoxGeometry(0.32, 7.6, 0.32));
@@ -1019,21 +1133,35 @@ export function buildTrackSegment(
   crossbeam.position.set(0, 7.45, 0);
   group.add(crossbeam);
 
-  // Hex-Cyan overhead strip
+  // 3D Overhead Route / Speed Gantry Signboards above lanes
+  for (const signX of [-2.8, 2.8]) {
+    const signBoard = new THREE.Mesh(track(new THREE.BoxGeometry(2.1, 0.92, 0.18)), gantryMat);
+    signBoard.position.set(signX, 6.72, 0.1);
+    group.add(signBoard);
+
+    const signFace = new THREE.Mesh(track(new THREE.BoxGeometry(1.9, 0.72, 0.2)), cobaltEmissiveMat);
+    signFace.position.set(signX, 6.72, 0.11);
+    group.add(signFace);
+
+    const chevron = new THREE.Mesh(track(new THREE.BoxGeometry(0.9, 0.14, 0.22)), skyEmissiveMat);
+    chevron.position.set(signX, 6.72, 0.12);
+    group.add(chevron);
+  }
+
   const lampGlow = new THREE.Mesh(
     track(new THREE.BoxGeometry(2.4, 0.1, 0.2)),
-    track(new THREE.MeshBasicMaterial({color: variantIndex % 2 === 0 ? 0x38bdf8 : 0xf59e0b})),
+    track(new THREE.MeshBasicMaterial({color: variantIndex % 2 === 0 ? 0x38bdf8 : 0xf8fafc})),
   );
   lampGlow.position.set(0, 7.26, 0);
   group.add(lampGlow);
 
-  // Upgraded Multi-Tiered Arcane-Cyberpunk City Buildings + Neon Billboards + Spires
+  // Realistic Architectural White/Black/Blue Skyline Towers
   const facadeMats = [
-    track(new THREE.MeshStandardMaterial({map: textures.buildingFacadeA, roughness: 0.7, metalness: 0.2})),
-    track(new THREE.MeshStandardMaterial({map: textures.buildingFacadeB, roughness: 0.65, metalness: 0.25})),
-    track(new THREE.MeshStandardMaterial({map: textures.buildingFacadeC, roughness: 0.68, metalness: 0.22})),
+    track(new THREE.MeshStandardMaterial({map: textures.buildingFacadeA, roughness: 0.55, metalness: 0.35})),
+    track(new THREE.MeshStandardMaterial({map: textures.buildingFacadeB, roughness: 0.5, metalness: 0.4})),
+    track(new THREE.MeshStandardMaterial({map: textures.buildingFacadeC, roughness: 0.52, metalness: 0.38})),
   ];
-  const neonColors = [0x06b6d4, 0xec4899, 0xf59e0b, 0xa855f7];
+  const neonColors = [0x2563eb, 0xf8fafc, 0x38bdf8, 0x60a5fa];
 
   const heights = [14, 21, 16, 26, 18, 23];
   for (const side of [-1, 1]) {

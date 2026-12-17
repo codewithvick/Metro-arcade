@@ -6,12 +6,33 @@ export type HeadgearStyle = 'rebel' | 'brawler' | 'chrono' | 'enforcer' | 'autom
 
 export type GraphicsQuality = 'high' | 'balanced' | 'performance';
 export type SkyTheme = 'cyber-dusk' | 'hex-midnight' | 'golden-underpass';
+export type WeaponId = 'm4-vanguard' | 'vx9-smg' | 'lr50-rail';
 
 export interface GameSettings {
   graphicsQuality: GraphicsQuality;
   skyTheme: SkyTheme;
   soundVolume: number; // 0 to 1
   cameraShake: boolean;
+  mouseSensitivity: number; // 0.2 to 2.5
+  touchSensitivity: number; // 0.4 to 2.2
+  invertY: boolean;
+  fov: number; // 60 to 95
+  autoSprint: boolean;
+  showControlsHints: boolean;
+}
+
+export interface WeaponDefinition {
+  id: WeaponId;
+  name: string;
+  role: string;
+  fireRateMs: number;
+  magSize: number;
+  reloadSec: number;
+  damage: number;
+  adsFov: number;
+  spread: number;
+  automatic: boolean;
+  description: string;
 }
 
 export interface SkinDefinition {
@@ -44,9 +65,19 @@ export interface BoardStyle {
   metalness: number;
 }
 
+export type CarModelId =
+  | 'ferrari'
+  | 'future'
+  | 'police'
+  | 'sports-sedan'
+  | 'suv'
+  | 'race';
+
 export interface CarStyle {
   id: string;
   name: string;
+  category: string;
+  modelId: CarModelId;
   cost: number;
   bodyColor: string;
   accentColor: string;
@@ -64,6 +95,11 @@ export interface UpgradeLevels {
 export interface PlayerProgress {
   highScore: number;
   bestDistance: number;
+  totalDistance: number;
+  totalRuns: number;
+  totalTakedowns: number;
+  totalEliminations: number;
+  raceWins: number;
   coins: number;
   unlockedSkins: string[];
   selectedSkinId: string;
@@ -71,6 +107,8 @@ export interface PlayerProgress {
   selectedBoardId: string;
   unlockedCars: string[];
   selectedCarId: string;
+  selectedWeaponId: WeaponId;
+  weaponUpgrades: Record<WeaponId, number>;
   hoverboards: number;
   soundEnabled: boolean;
   upgrades: UpgradeLevels;

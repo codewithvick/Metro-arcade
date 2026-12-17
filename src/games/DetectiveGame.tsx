@@ -8,13 +8,18 @@ import {
   ShieldAlert,
   UserCheck,
 } from 'lucide-react';
-import {useState} from 'react';
+import {useMemo, useState} from 'react';
+import {
+  DetectiveSceneViewport,
+  type SceneEvidenceNode,
+} from '../components/DetectiveSceneViewport';
 import {soundFX} from '../game/sound';
 
 interface EvidenceItem {
   id: string;
   title: string;
   location: string;
+  coords: [number, number, number];
   surfaceNote: string;
   forensicScan: string;
 }
@@ -23,6 +28,7 @@ interface SuspectProfile {
   id: string;
   name: string;
   role: string;
+  badgeCode: string;
   alibi: string;
   pressEvidenceId: string;
   pressResponse: string;
@@ -54,29 +60,35 @@ const DETECTIVE_CASES: DetectiveCase[] = [
     title: 'The Vault 7 Blackout',
     district: 'High Spire Archive',
     briefing:
-      'At 23:14, an unstable Hextech Stabilizer Core vanished during a four-minute power outage. No exterior doors were forced.',
+      'At 23:14, an unstable Cobalt Stabilizer Core vanished during a four-minute power outage. No exterior doors were forced.',
     rewardCoins: 120,
     evidence: [
       {
         id: 'ev-badge',
         title: 'Override Keycard Log',
         location: 'West Relay Terminal',
+        coords: [-2.4, 0.95, -0.4],
         surfaceNote: 'Badge #409 unlocked the backup breaker at 23:11.',
-        forensicScan: 'RF trace shows the card was cloned inside Maintenance Bay B at 22:40—by a gloved left hand.',
+        forensicScan:
+          'RF trace shows the card was cloned inside Maintenance Bay B at 22:40—by a gloved left hand.',
       },
       {
         id: 'ev-glove',
         title: 'Scorched Brass Thread',
         location: 'Breaker Housing',
+        coords: [2.4, 1.15, -0.6],
         surfaceNote: 'A frayed metallic fiber caught on the relay latch.',
-        forensicScan: 'Spec-match: Gold-copper weave from a Senior Arcanist cuff, burnt by ozone arc flash.',
+        forensicScan:
+          'Spec-match: Gold-copper weave from a Senior Arcanist cuff, burnt by ozone arc flash.',
       },
       {
         id: 'ev-vent',
         title: 'Magnetic Grate Dust',
         location: 'Upper Cooling Shaft',
-        surfaceNote: 'Fresh boot prints stop abruptly at the shaft rim.',
-        forensicScan: 'Micro-drone rotor wax detected—the core was lifted vertically via drone, not carried out.',
+        coords: [0, 2.0, -1.6],
+        surfaceNote: 'Fresh boot prints stop abruptly below the shaft rim.',
+        forensicScan:
+          'Micro-drone rotor wax detected—the core was lifted vertically via drone, not carried out.',
       },
     ],
     suspects: [
@@ -84,6 +96,7 @@ const DETECTIVE_CASES: DetectiveCase[] = [
         id: 's-marcus',
         name: 'Marcus Vance',
         role: 'Chief Security Officer',
+        badgeCode: 'SEC-01',
         alibi: 'Claims he was locked inside the lobby checkpoint during the entire blackout.',
         pressEvidenceId: 'ev-badge',
         pressResponse:
@@ -93,6 +106,7 @@ const DETECTIVE_CASES: DetectiveCase[] = [
         id: 's-elena',
         name: 'Dr. Elena Rostova',
         role: 'Senior Arcanist',
+        badgeCode: 'LAB-09',
         alibi: 'Insists she never left Lab 3 and only wears standard cotton lab coats.',
         pressEvidenceId: 'ev-glove',
         pressResponse:
@@ -102,6 +116,7 @@ const DETECTIVE_CASES: DetectiveCase[] = [
         id: 's-toren',
         name: 'Toren Pike',
         role: 'Night Janitor',
+        badgeCode: 'MNT-14',
         alibi: 'Was mopping Sub-level 2; his cart was captured on hallway audio.',
         pressEvidenceId: 'ev-vent',
         pressResponse:
@@ -139,22 +154,28 @@ const DETECTIVE_CASES: DetectiveCase[] = [
         id: 'ev-cup',
         title: 'Espresso Demitasse',
         location: 'Mercer’s Desk',
+        coords: [-2.2, 0.9, 0.5],
         surfaceNote: 'Half-empty coffee cup with faint almond aroma.',
-        forensicScan: 'Mass-spec confirms fast-acting neuro-alkaloid dissolved ONLY in the sugar cube, not the brew.',
+        forensicScan:
+          'Mass-spec confirms fast-acting neuro-alkaloid dissolved ONLY in the sugar cube, not the brew.',
       },
       {
         id: 'ev-ticket',
         title: 'Punched Conductor Stub',
         location: 'Cabin Threshold',
+        coords: [0.3, 1.15, -1.7],
         surfaceNote: 'Stamped at 00:08—two minutes before the alarm.',
-        forensicScan: 'Ink smear contains silver-nitrate developer used exclusively in darkroom photography.',
+        forensicScan:
+          'Ink smear contains silver-nitrate developer used exclusively in darkroom photography.',
       },
       {
         id: 'ev-cipher',
         title: 'Torn Cipher Envelope',
         location: 'Waste Chute',
+        coords: [2.4, 0.85, 0.4],
         surfaceNote: 'Mercer’s courier pouch was slit open.',
-        forensicScan: 'Missing micro-film held transit blueprints; envelope edge shows clean surgical scalpel cut.',
+        forensicScan:
+          'Missing micro-film held transit blueprints; envelope edge shows clean surgical scalpel cut.',
       },
     ],
     suspects: [
@@ -162,6 +183,7 @@ const DETECTIVE_CASES: DetectiveCase[] = [
         id: 's-claire',
         name: 'Claire Moreau',
         role: 'Press Photographer',
+        badgeCode: 'PRS-42',
         alibi: 'Claims she stayed in her seat developing film negatives on her portable tray.',
         pressEvidenceId: 'ev-ticket',
         pressResponse:
@@ -171,6 +193,7 @@ const DETECTIVE_CASES: DetectiveCase[] = [
         id: 's-henrik',
         name: 'Henrik Solis',
         role: 'Transit Inspector',
+        badgeCode: 'TRN-07',
         alibi: 'Served coffee to the first-class car at 23:55 and never returned.',
         pressEvidenceId: 'ev-cup',
         pressResponse:
@@ -180,6 +203,7 @@ const DETECTIVE_CASES: DetectiveCase[] = [
         id: 's-nadia',
         name: 'Nadia Chen',
         role: 'Medical Resident',
+        badgeCode: 'MED-19',
         alibi: 'Was asleep under a blanket in Lounge Seat 2B.',
         pressEvidenceId: 'ev-cipher',
         pressResponse:
@@ -217,22 +241,28 @@ const DETECTIVE_CASES: DetectiveCase[] = [
         id: 'ev-valve',
         title: 'Shattered Pressure Valve',
         location: 'Vat Manifold #2',
+        coords: [-2.2, 1.3, -0.6],
         surfaceNote: 'Over-pressurized by 300 PSI.',
-        forensicScan: 'Valve threads were intentionally reversed with a 14mm hex-spanner—not mechanical fatigue.',
+        forensicScan:
+          'Valve threads were intentionally reversed with a 14mm hex-spanner—not mechanical fatigue.',
       },
       {
         id: 'ev-boot',
         title: 'Luminescent Slag Footprint',
         location: 'Catwalk Stairs',
-        surfaceNote: 'Faint cyan glow trailing toward the freight lift.',
-        forensicScan: 'Isotope matches Level-9 Coolant Sump—accessible only to night shift engineers.',
+        coords: [0.2, 0.35, 1.0],
+        surfaceNote: 'Faint blue glow trailing toward the freight lift.',
+        forensicScan:
+          'Isotope matches Level-9 Coolant Sump—accessible only to night shift engineers.',
       },
       {
         id: 'ev-ledger',
         title: 'Charred Balance Sheet',
         location: 'Office Furnace',
+        coords: [2.3, 1.05, -0.4],
         surfaceNote: 'Corner page survived the fire.',
-        forensicScan: 'Reveals 40,000 credits siphoned to an offshore shell account by "D.K.".',
+        forensicScan:
+          'Reveals 40,000 credits siphoned to an offshore shell account by "D.K.".',
       },
     ],
     suspects: [
@@ -240,6 +270,7 @@ const DETECTIVE_CASES: DetectiveCase[] = [
         id: 's-dante',
         name: 'Dante Krell',
         role: 'Night Shift Engineer',
+        badgeCode: 'ENG-03',
         alibi: 'Claims he never left the upper control booth and doesn’t own a 14mm spanner.',
         pressEvidenceId: 'ev-boot',
         pressResponse:
@@ -249,6 +280,7 @@ const DETECTIVE_CASES: DetectiveCase[] = [
         id: 's-mira',
         name: 'Mira Voss',
         role: 'Lab Chemist',
+        badgeCode: 'CHM-11',
         alibi: 'Left the plant at 21:00; gate camera confirms her exit.',
         pressEvidenceId: 'ev-valve',
         pressResponse:
@@ -258,6 +290,7 @@ const DETECTIVE_CASES: DetectiveCase[] = [
         id: 's-gideon',
         name: 'Gideon Thorne',
         role: 'Dock Foreman',
+        badgeCode: 'DCK-05',
         alibi: 'Was unloading freight barges outside until sunrise.',
         pressEvidenceId: 'ev-ledger',
         pressResponse:
@@ -295,22 +328,28 @@ const DETECTIVE_CASES: DetectiveCase[] = [
         id: 'ev-patch',
         title: 'Custom Patch Cable',
         location: 'Rack Bay 4',
+        coords: [-2.4, 1.25, -0.5],
         surfaceNote: 'Hand-soldered XLR-to-Optic bridge.',
-        forensicScan: 'Solder alloy contains rare bismuth flux used only in vintage audio synth repairs.',
+        forensicScan:
+          'Solder alloy contains rare bismuth flux used only in vintage audio synth repairs.',
       },
       {
         id: 'ev-audio',
         title: 'Sub-Audible Carrier Spike',
         location: 'Master Console',
+        coords: [0, 0.95, 0.3],
         surfaceNote: 'A 19kHz tone preceded the booth door locking.',
-        forensicScan: 'Ultrasonic pulse triggered the smart-lock fail-safe externally without a key.',
+        forensicScan:
+          'Ultrasonic pulse triggered the smart-lock fail-safe externally without a key.',
       },
       {
         id: 'ev-coffee',
         title: 'Thermal Flask Cap',
         location: 'Roof Access Hatch',
+        coords: [2.2, 1.75, -0.8],
         surfaceNote: 'Left open in the rain.',
-        forensicScan: 'DNA swab matches technician badge #118; roof hatch bypasses lobby cameras.',
+        forensicScan:
+          'DNA swab matches technician badge #118; roof hatch bypasses lobby cameras.',
       },
     ],
     suspects: [
@@ -318,6 +357,7 @@ const DETECTIVE_CASES: DetectiveCase[] = [
         id: 's-julian',
         name: 'Julian Park',
         role: 'Acoustic Synth Technician',
+        badgeCode: 'SYN-18',
         alibi: 'Swears he was in the basement archive restoring tape reels all evening.',
         pressEvidenceId: 'ev-patch',
         pressResponse:
@@ -327,6 +367,7 @@ const DETECTIVE_CASES: DetectiveCase[] = [
         id: 's-sora',
         name: 'Sora Takahashi',
         role: 'News Producer',
+        badgeCode: 'PRD-04',
         alibi: 'Was live on the floor in Studio B with six crew witnesses.',
         pressEvidenceId: 'ev-audio',
         pressResponse:
@@ -336,6 +377,7 @@ const DETECTIVE_CASES: DetectiveCase[] = [
         id: 's-otto',
         name: 'Otto Finch',
         role: 'Tower Guard',
+        badgeCode: 'GRD-22',
         alibi: 'Remained at the ground-floor turnstile logging deliveries.',
         pressEvidenceId: 'ev-coffee',
         pressResponse:
@@ -362,6 +404,36 @@ const DETECTIVE_CASES: DetectiveCase[] = [
   },
 ];
 
+function SuspectPortraitGraphic({badgeCode, pressed}: {badgeCode: string; pressed: boolean}) {
+  return (
+    <div className="relative w-14 h-14 rounded-lg bg-[#050810] border border-white/15 overflow-hidden shrink-0 flex items-center justify-center">
+      <svg viewBox="0 0 64 64" className="w-full h-full" aria-hidden="true">
+        <rect width="64" height="64" fill="#060912" />
+        <line x1="0" y1="20" x2="64" y2="20" stroke="#1e293b" strokeWidth="1" />
+        <line x1="0" y1="42" x2="64" y2="42" stroke="#1e293b" strokeWidth="1" />
+        <circle cx="32" cy="24" r="10" fill={pressed ? '#3b82f6' : '#e2e8f0'} />
+        <path
+          d="M14 58 C14 42, 50 42, 50 58 Z"
+          fill={pressed ? '#2563eb' : '#cbd5e1'}
+        />
+        <rect
+          x="6"
+          y="6"
+          width="52"
+          height="52"
+          fill="none"
+          stroke={pressed ? '#60a5fa' : '#2563eb'}
+          strokeOpacity="0.6"
+          strokeWidth="1.5"
+        />
+      </svg>
+      <span className="absolute bottom-0.5 right-1 text-[8px] font-mono font-bold text-blue-300">
+        {badgeCode}
+      </span>
+    </div>
+  );
+}
+
 interface DetectiveGameProps {
   solvedCases: string[];
   coins: number;
@@ -377,6 +449,7 @@ export function DetectiveGame({
 }: DetectiveGameProps) {
   const [activeCaseId, setActiveCaseId] = useState<string>(DETECTIVE_CASES[0].id);
   const [tab, setTab] = useState<'evidence' | 'suspects' | 'warrant'>('evidence');
+  const [focusedEvidenceId, setFocusedEvidenceId] = useState<string | null>(null);
   const [scannedIds, setScannedIds] = useState<string[]>([]);
   const [pressedIds, setPressedIds] = useState<string[]>([]);
   const [culpritId, setCulpritId] = useState<string>('');
@@ -392,9 +465,21 @@ export function DetectiveGame({
   const currentCase =
     DETECTIVE_CASES.find((c) => c.id === activeCaseId) || DETECTIVE_CASES[0];
 
+  const sceneNodes: SceneEvidenceNode[] = useMemo(
+    () =>
+      currentCase.evidence.map((e) => ({
+        id: e.id,
+        title: e.title,
+        location: e.location,
+        coords: e.coords,
+      })),
+    [currentCase],
+  );
+
   const selectCase = (caseId: string) => {
     setActiveCaseId(caseId);
     setTab('evidence');
+    setFocusedEvidenceId(null);
     setScannedIds([]);
     setPressedIds([]);
     setCulpritId('');
@@ -406,9 +491,12 @@ export function DetectiveGame({
   };
 
   const scanEvidence = (evId: string) => {
+    setFocusedEvidenceId(evId);
     if (!scannedIds.includes(evId)) {
       setScannedIds((prev) => [...prev, evId]);
       soundFX.playTone(620, 0.14, 'triangle');
+    } else {
+      soundFX.playLaneSwitch();
     }
   };
 
@@ -457,31 +545,31 @@ export function DetectiveGame({
   };
 
   return (
-    <div className="w-full h-full overflow-y-auto bg-[#0b1020] text-slate-100 p-4 sm:p-6">
+    <div className="w-full h-full overflow-y-auto overflow-x-hidden bg-[#06080d] text-white p-3 sm:p-6">
       <div className="max-w-5xl mx-auto">
         {/* Top Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-800">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/10">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={onExit}
-              className="flex items-center gap-1.5 rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800 cursor-pointer"
+              className="flex items-center gap-1.5 rounded-lg bg-black border border-white/15 px-3 py-2 text-xs font-semibold text-white hover:border-blue-400 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-4 h-4 text-blue-400" />
               Arcade Hub
             </button>
-            <div>
-              <h1 className="font-display text-xl sm:text-2xl font-bold text-white">
+            <div className="min-w-0">
+              <h1 className="font-display text-lg sm:text-2xl font-bold text-white truncate">
                 Casefile Zero: Precinct 9
               </h1>
               <p className="text-xs text-slate-400">
-                Forensic Mystery & Deduction · {solvedCases.length}/{DETECTIVE_CASES.length} Cases Closed
+                3D Forensic Investigation · {solvedCases.length}/{DETECTIVE_CASES.length} Cases Closed
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 rounded-lg bg-slate-900 border border-slate-800 px-3 py-2 text-xs font-bold text-amber-300 tabular-nums">
-            <Coins className="w-4 h-4" />
+          <div className="flex items-center gap-1.5 rounded-lg bg-black border border-white/15 px-3 py-2 text-xs font-bold text-blue-300 tabular-nums shrink-0">
+            <Coins className="w-4 h-4 text-white" />
             <span>{coins.toLocaleString()}</span>
           </div>
         </div>
@@ -498,120 +586,143 @@ export function DetectiveGame({
                 onClick={() => selectCase(c.id)}
                 className={`rounded-lg p-3 text-left border transition-colors cursor-pointer ${
                   active
-                    ? 'bg-slate-800 border-amber-400'
-                    : 'bg-slate-900/80 border-slate-800 hover:border-slate-600'
+                    ? 'bg-blue-950/50 border-blue-400'
+                    : 'bg-[#0b101b] border-white/10 hover:border-white/30'
                 }`}
               >
                 <div className="flex items-center justify-between text-[11px] font-semibold">
-                  <span className="text-amber-400">{c.code}</span>
+                  <span className="text-blue-400">{c.code}</span>
                   {solved ? (
-                    <span className="flex items-center gap-1 text-emerald-400">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span className="flex items-center gap-1 text-white">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-blue-400" />
                       Closed
                     </span>
                   ) : (
                     <span className="text-slate-400 tabular-nums">+{c.rewardCoins} Coins</span>
                   )}
                 </div>
-                <div className="mt-1 font-display text-sm font-bold text-white">{c.title}</div>
+                <div className="mt-1 font-display text-sm font-bold text-white leading-snug">
+                  {c.title}
+                </div>
                 <div className="text-[11px] text-slate-400">{c.district}</div>
               </button>
             );
           })}
         </div>
 
-        {/* Case Briefing & Sub-Navigation */}
-        <div className="mt-4 rounded-xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-slate-800">
+        {/* Case Briefing, 3D Interactive Crime Scene & Navigation */}
+        <div className="mt-4 rounded-xl bg-[#0a0f1a] border border-white/15 p-3.5 sm:p-5">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-white/10">
             <div>
               <h2 className="font-display text-lg font-bold text-white">{currentCase.title}</h2>
-              <p className="mt-1 text-sm text-slate-300 max-w-2xl">{currentCase.briefing}</p>
+              <p className="mt-1 text-xs sm:text-sm text-slate-300 max-w-2xl">
+                {currentCase.briefing}
+              </p>
             </div>
-            <div className="text-xs font-semibold text-cyan-300 tabular-nums whitespace-nowrap">
+            <div className="text-xs font-semibold text-blue-400 tabular-nums whitespace-nowrap">
               Evidence Scanned: {scannedIds.length}/{currentCase.evidence.length}
             </div>
           </div>
 
-          <div className="mt-3 flex items-center gap-2">
+          {/* Interactive 3D Crime Scene Viewport */}
+          <div className="mt-4">
+            <DetectiveSceneViewport
+              caseId={currentCase.id}
+              evidenceNodes={sceneNodes}
+              scannedIds={scannedIds}
+              focusedEvidenceId={focusedEvidenceId}
+              onSelectEvidence={scanEvidence}
+              onResetCamera={() => setFocusedEvidenceId(null)}
+            />
+          </div>
+
+          {/* Responsive 3-column Tab Bar (no horizontal overflow on 360px screens) */}
+          <div className="mt-4 grid grid-cols-3 gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => setTab('evidence')}
-              className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+              className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer ${
                 tab === 'evidence'
-                  ? 'bg-amber-500 text-slate-950'
-                  : 'bg-slate-800 text-slate-300 hover:text-white'
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-black/60 border border-white/10 text-slate-300 hover:text-white'
               }`}
             >
-              <FileSearch className="w-4 h-4" />
-              1. Crime Scene Evidence
+              <FileSearch className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">1. Scene Clues</span>
             </button>
             <button
               type="button"
               onClick={() => setTab('suspects')}
-              className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+              className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer ${
                 tab === 'suspects'
-                  ? 'bg-amber-500 text-slate-950'
-                  : 'bg-slate-800 text-slate-300 hover:text-white'
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-black/60 border border-white/10 text-slate-300 hover:text-white'
               }`}
             >
-              <UserCheck className="w-4 h-4" />
-              2. Suspect Interviews
+              <UserCheck className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">2. Suspects</span>
             </button>
             <button
               type="button"
               onClick={() => setTab('warrant')}
-              className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+              className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer ${
                 tab === 'warrant'
-                  ? 'bg-amber-500 text-slate-950'
-                  : 'bg-slate-800 text-slate-300 hover:text-white'
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-black/60 border border-white/10 text-slate-300 hover:text-white'
               }`}
             >
-              <ShieldAlert className="w-4 h-4" />
-              3. Arrest Warrant
+              <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">3. Warrant</span>
             </button>
           </div>
 
-          {/* Tab 1: Evidence */}
+          {/* Tab 1: Evidence Cards */}
           {tab === 'evidence' && (
             <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3">
               {currentCase.evidence.map((ev) => {
                 const scanned = scannedIds.includes(ev.id);
+                const focused = focusedEvidenceId === ev.id;
                 return (
                   <div
                     key={ev.id}
-                    className={`flex flex-col justify-between rounded-lg p-4 border ${
-                      scanned
-                        ? 'bg-slate-950 border-cyan-500/60'
-                        : 'bg-slate-950/60 border-slate-800'
+                    className={`flex flex-col justify-between rounded-lg p-4 border transition-colors ${
+                      focused
+                        ? 'bg-blue-950/30 border-blue-400'
+                        : scanned
+                          ? 'bg-black/80 border-blue-500/40'
+                          : 'bg-black/60 border-white/10'
                     }`}
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-display text-sm font-bold text-white">{ev.title}</span>
                         <Fingerprint
-                          className={`w-4 h-4 ${scanned ? 'text-cyan-400' : 'text-slate-500'}`}
+                          className={`w-4 h-4 ${scanned ? 'text-blue-400' : 'text-slate-500'}`}
                         />
                       </div>
-                      <div className="text-[11px] text-slate-400 mt-0.5">{ev.location}</div>
+                      <div className="text-[11px] text-blue-300 mt-0.5">{ev.location}</div>
                       <p className="mt-2.5 text-xs text-slate-300 leading-relaxed">
                         {ev.surfaceNote}
                       </p>
 
                       {scanned && (
-                        <div className="mt-3 rounded-md bg-cyan-950/50 border border-cyan-700/50 p-2.5 text-xs text-cyan-200 leading-relaxed">
-                          <strong className="text-cyan-300">Lab Scan:</strong> {ev.forensicScan}
+                        <div className="mt-3 rounded-md bg-blue-950/50 border border-blue-500/40 p-2.5 text-xs text-blue-100 leading-relaxed">
+                          <strong className="text-white">Lab Scan:</strong> {ev.forensicScan}
                         </div>
                       )}
                     </div>
 
                     <button
                       type="button"
-                      disabled={scanned}
                       onClick={() => scanEvidence(ev.id)}
-                      className="mt-4 flex items-center justify-center gap-1.5 w-full rounded-md bg-cyan-500 hover:bg-cyan-400 disabled:bg-slate-800 disabled:text-slate-400 py-2 text-xs font-bold text-slate-950 cursor-pointer disabled:cursor-default"
+                      className={`mt-4 flex items-center justify-center gap-1.5 w-full rounded-md py-2 text-xs font-bold cursor-pointer ${
+                        scanned
+                          ? 'bg-white/10 hover:bg-white/15 text-blue-300 border border-white/10'
+                          : 'bg-blue-600 hover:bg-blue-500 text-white'
+                      }`}
                     >
                       <Search className="w-3.5 h-3.5" />
-                      {scanned ? 'Forensics Logged' : 'Run Forensic Scan'}
+                      {scanned ? 'Inspect Station in 3D' : 'Scan in 3D Scene'}
                     </button>
                   </div>
                 );
@@ -619,7 +730,7 @@ export function DetectiveGame({
             </div>
           )}
 
-          {/* Tab 2: Suspects */}
+          {/* Tab 2: Suspects with Biometric Portrait Cards */}
           {tab === 'suspects' && (
             <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3">
               {currentCase.suspects.map((s) => {
@@ -630,18 +741,25 @@ export function DetectiveGame({
                 return (
                   <div
                     key={s.id}
-                    className="flex flex-col justify-between rounded-lg bg-slate-950/70 border border-slate-800 p-4"
+                    className="flex flex-col justify-between rounded-lg bg-black/70 border border-white/10 p-4"
                   >
                     <div>
-                      <div className="font-display text-base font-bold text-white">{s.name}</div>
-                      <div className="text-xs text-amber-400">{s.role}</div>
-                      <p className="mt-2.5 text-xs text-slate-300 leading-relaxed">
+                      <div className="flex items-center gap-3">
+                        <SuspectPortraitGraphic badgeCode={s.badgeCode} pressed={pressed} />
+                        <div className="min-w-0">
+                          <div className="font-display text-base font-bold text-white truncate">
+                            {s.name}
+                          </div>
+                          <div className="text-xs text-blue-400">{s.role}</div>
+                        </div>
+                      </div>
+                      <p className="mt-3 text-xs text-slate-300 leading-relaxed">
                         &ldquo;{s.alibi}&rdquo;
                       </p>
 
                       {pressed && (
-                        <div className="mt-3 rounded-md bg-amber-950/40 border border-amber-700/50 p-2.5 text-xs text-amber-200 leading-relaxed">
-                          <strong className="text-amber-300">Cross-Exam:</strong> {s.pressResponse}
+                        <div className="mt-3 rounded-md bg-blue-950/45 border border-blue-500/40 p-2.5 text-xs text-blue-100 leading-relaxed">
+                          <strong className="text-white">Cross-Exam:</strong> {s.pressResponse}
                         </div>
                       )}
                     </div>
@@ -650,12 +768,12 @@ export function DetectiveGame({
                       type="button"
                       disabled={!canPress || pressed}
                       onClick={() => pressSuspect(s)}
-                      className="mt-4 w-full rounded-md bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-400 py-2 text-xs font-bold text-slate-950 cursor-pointer disabled:cursor-not-allowed"
+                      className="mt-4 w-full rounded-md bg-blue-600 hover:bg-blue-500 disabled:bg-white/10 disabled:text-slate-400 py-2 px-2 text-xs font-bold text-white cursor-pointer disabled:cursor-not-allowed"
                     >
                       {pressed
                         ? 'Statement Recorded'
                         : canPress
-                          ? `Confront with ${matchingEv?.title}`
+                          ? `Confront: ${matchingEv?.title}`
                           : `Scan "${matchingEv?.title}" First`}
                     </button>
                   </div>
@@ -668,8 +786,8 @@ export function DetectiveGame({
           {tab === 'warrant' && (
             <div className="mt-4 space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <div className="rounded-lg bg-slate-950/70 border border-slate-800 p-3.5">
-                  <div className="text-xs font-bold text-slate-300 mb-2">Prime Suspect</div>
+                <div className="rounded-lg bg-black/70 border border-white/10 p-3.5">
+                  <div className="text-xs font-bold text-white mb-2">Prime Suspect</div>
                   <div className="space-y-1.5">
                     {currentCase.suspects.map((s) => (
                       <button
@@ -678,8 +796,8 @@ export function DetectiveGame({
                         onClick={() => setCulpritId(s.id)}
                         className={`w-full text-left rounded-md px-3 py-2 text-xs font-semibold border cursor-pointer ${
                           culpritId === s.id
-                            ? 'bg-amber-500 text-slate-950 border-amber-400'
-                            : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-600'
+                            ? 'bg-blue-600 text-white border-blue-400'
+                            : 'bg-[#0b101b] text-slate-300 border-white/10 hover:border-white/30'
                         }`}
                       >
                         {s.name} · {s.role}
@@ -688,8 +806,8 @@ export function DetectiveGame({
                   </div>
                 </div>
 
-                <div className="rounded-lg bg-slate-950/70 border border-slate-800 p-3.5">
-                  <div className="text-xs font-bold text-slate-300 mb-2">Method of Crime</div>
+                <div className="rounded-lg bg-black/70 border border-white/10 p-3.5">
+                  <div className="text-xs font-bold text-white mb-2">Method of Crime</div>
                   <div className="space-y-1.5">
                     {currentCase.methods.map((m) => (
                       <button
@@ -698,8 +816,8 @@ export function DetectiveGame({
                         onClick={() => setMethod(m)}
                         className={`w-full text-left rounded-md px-3 py-2 text-xs font-semibold border cursor-pointer ${
                           method === m
-                            ? 'bg-cyan-500 text-slate-950 border-cyan-400'
-                            : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-600'
+                            ? 'bg-white text-black border-white'
+                            : 'bg-[#0b101b] text-slate-300 border-white/10 hover:border-white/30'
                         }`}
                       >
                         {m}
@@ -708,8 +826,8 @@ export function DetectiveGame({
                   </div>
                 </div>
 
-                <div className="rounded-lg bg-slate-950/70 border border-slate-800 p-3.5">
-                  <div className="text-xs font-bold text-slate-300 mb-2">Primary Motive</div>
+                <div className="rounded-lg bg-black/70 border border-white/10 p-3.5">
+                  <div className="text-xs font-bold text-white mb-2">Primary Motive</div>
                   <div className="space-y-1.5">
                     {currentCase.motives.map((mot) => (
                       <button
@@ -718,8 +836,8 @@ export function DetectiveGame({
                         onClick={() => setMotive(mot)}
                         className={`w-full text-left rounded-md px-3 py-2 text-xs font-semibold border cursor-pointer ${
                           motive === mot
-                            ? 'bg-emerald-500 text-slate-950 border-emerald-400'
-                            : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-600'
+                            ? 'bg-blue-500 text-white border-blue-300'
+                            : 'bg-[#0b101b] text-slate-300 border-white/10 hover:border-white/30'
                         }`}
                       >
                         {mot}
@@ -733,7 +851,7 @@ export function DetectiveGame({
                 type="button"
                 disabled={!culpritId || !method || !motive}
                 onClick={submitWarrant}
-                className="w-full sm:w-auto px-6 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 font-display text-sm font-bold text-slate-950 cursor-pointer disabled:cursor-not-allowed"
+                className="w-full sm:w-auto px-6 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:bg-white/10 disabled:text-slate-500 font-display text-sm font-bold text-white cursor-pointer disabled:cursor-not-allowed"
               >
                 Issue Arrest Warrant
               </button>
@@ -742,8 +860,8 @@ export function DetectiveGame({
                 <div
                   className={`rounded-lg p-4 border text-sm ${
                     verdictResult.correct
-                      ? 'bg-emerald-950/40 border-emerald-600/70 text-emerald-200'
-                      : 'bg-rose-950/40 border-rose-600/70 text-rose-200'
+                      ? 'bg-blue-950/50 border-blue-400 text-white'
+                      : 'bg-white/5 border-white/25 text-slate-200'
                   }`}
                 >
                   <div className="font-display font-bold text-base">
@@ -751,7 +869,9 @@ export function DetectiveGame({
                       ? `Case Closed · Detective Rank ${verdictResult.rank}`
                       : 'Warrant Rejected'}
                   </div>
-                  <p className="mt-1 text-xs leading-relaxed">{verdictResult.message}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-200">
+                    {verdictResult.message}
+                  </p>
                 </div>
               )}
             </div>
