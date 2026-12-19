@@ -545,37 +545,37 @@ export function DetectiveGame({
   };
 
   return (
-    <div className="w-full h-full overflow-y-auto overflow-x-hidden bg-[#130d24] text-white p-2.5 sm:p-5">
+    <div className="w-full h-full overflow-y-auto overflow-x-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-white p-3 sm:p-6">
       <div className="max-w-5xl mx-auto">
         {/* Top Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3.5 border-b-2 border-white/25">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/10">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={onExit}
-              className="flex items-center gap-1.5 bg-violet-600 border-2 border-white shadow-[3px_3px_0px_0px_#ec4899] px-3 py-1.5 text-xs font-extrabold uppercase text-white hover:bg-violet-500 whitespace-nowrap shrink-0 cursor-pointer"
+              className="flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 px-3.5 py-2 text-xs font-semibold text-white transition whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <ArrowLeft className="w-4 h-4 text-amber-300" />
-              Hub
+              <ArrowLeft className="w-4 h-4 text-violet-300" />
+              <span>Hub</span>
             </button>
             <div className="min-w-0">
-              <h1 className="font-display text-lg sm:text-2xl font-bold uppercase text-white truncate">
+              <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-white truncate">
                 Casefile Zero: Precinct 9
               </h1>
-              <p className="text-xs font-bold text-amber-300">
+              <p className="text-xs font-medium text-violet-200/85">
                 3D Forensic Investigation · {solvedCases.length}/{DETECTIVE_CASES.length} Cases Closed
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-amber-400 text-black border-2 border-black shadow-[3px_3px_0px_0px_#ec4899] px-3 py-1.5 text-xs font-extrabold tabular-nums shrink-0">
-            <Coins className="w-4 h-4 text-black" />
+          <div className="flex items-center gap-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/15 px-3.5 py-2 text-xs font-semibold text-amber-200 tabular-nums shrink-0">
+            <Coins className="w-4 h-4 text-amber-300" />
             <span>{coins.toLocaleString()}</span>
           </div>
         </div>
 
         {/* Case Selector Strip */}
-        <div className="mt-3.5 grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div className="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-2.5">
           {DETECTIVE_CASES.map((c) => {
             const solved = solvedCases.includes(c.id);
             const active = c.id === currentCase.id;
@@ -584,54 +584,50 @@ export function DetectiveGame({
                 key={c.id}
                 type="button"
                 onClick={() => selectCase(c.id)}
-                className={`p-3 text-left border-2 transition-transform cursor-pointer ${
+                className={`rounded-2xl p-3.5 text-left border transition cursor-pointer ${
                   active
-                    ? 'bg-amber-400 text-black border-black shadow-[4px_4px_0px_0px_#a855f7]'
-                    : 'bg-[#1e1635] text-white border-white/75 hover:border-violet-400 shadow-[3px_3px_0px_0px_#000000]'
+                    ? 'bg-white/[0.15] text-white border-violet-400/60 shadow-lg shadow-violet-500/15'
+                    : 'bg-white/[0.05] text-white border-white/10 hover:bg-white/[0.1]'
                 }`}
               >
-                <div className="flex items-center justify-between text-[11px] font-extrabold uppercase">
-                  <span className={active ? 'text-violet-900' : 'text-violet-300'}>{c.code}</span>
+                <div className="flex items-center justify-between text-[11px] font-medium">
+                  <span className={active ? 'text-violet-300' : 'text-slate-400'}>{c.code}</span>
                   {solved ? (
-                    <span className="flex items-center gap-1">
-                      <CheckCircle2 className={`w-3.5 h-3.5 ${active ? 'text-emerald-800' : 'text-emerald-400'}`} />
+                    <span className="flex items-center gap-1 text-emerald-300">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
                       Closed
                     </span>
                   ) : (
-                    <span className={`tabular-nums ${active ? 'text-slate-900' : 'text-amber-300'}`}>
-                      +{c.rewardCoins}c
-                    </span>
+                    <span className="tabular-nums text-amber-300">+{c.rewardCoins}c</span>
                   )}
                 </div>
-                <div className="mt-1 font-display text-sm font-bold uppercase leading-snug">
+                <div className="mt-1 text-sm font-bold leading-snug text-white">
                   {c.title}
                 </div>
-                <div className={`text-[11px] ${active ? 'text-slate-800' : 'text-slate-300'}`}>
-                  {c.district}
-                </div>
+                <div className="text-[11px] text-slate-300 mt-0.5">{c.district}</div>
               </button>
             );
           })}
         </div>
 
         {/* Case Briefing, 3D Interactive Crime Scene & Navigation */}
-        <div className="mt-4 bg-[#19122e] border-2 border-white shadow-[6px_6px_0px_0px_#a855f7] p-3.5 sm:p-5">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 pb-3 border-b-2 border-white/15">
+        <div className="mt-4 rounded-3xl bg-white/[0.06] backdrop-blur-xl border border-white/15 shadow-2xl p-4 sm:p-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 pb-3.5 border-b border-white/10">
             <div>
-              <h2 className="font-display text-lg font-bold uppercase text-white">
+              <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white">
                 {currentCase.title}
               </h2>
-              <p className="mt-1 text-xs sm:text-sm text-slate-200 max-w-2xl">
+              <p className="mt-1 text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
                 {currentCase.briefing}
               </p>
             </div>
-            <div className="text-xs font-extrabold uppercase text-emerald-300 tabular-nums whitespace-nowrap">
-              Evidence Scanned: {scannedIds.length}/{currentCase.evidence.length}
+            <div className="self-start md:self-center rounded-full bg-emerald-400/15 border border-emerald-300/30 px-3 py-1 text-xs font-semibold text-emerald-300 tabular-nums whitespace-nowrap">
+              Evidence {scannedIds.length}/{currentCase.evidence.length}
             </div>
           </div>
 
           {/* Interactive 3D Crime Scene Viewport */}
-          <div className="mt-3.5 border-2 border-white">
+          <div className="mt-4 rounded-2xl overflow-hidden border border-white/15 shadow-xl">
             <DetectiveSceneViewport
               caseId={currentCase.id}
               evidenceNodes={sceneNodes}
@@ -643,14 +639,14 @@ export function DetectiveGame({
           </div>
 
           {/* Responsive 3-column Tab Bar */}
-          <div className="mt-4 grid grid-cols-3 gap-2">
+          <div className="mt-4 grid grid-cols-3 gap-1.5 rounded-2xl bg-slate-950/45 border border-white/10 p-1">
             <button
               type="button"
               onClick={() => setTab('evidence')}
-              className={`flex items-center justify-center gap-1.5 px-2 py-2.5 text-[11px] sm:text-xs font-extrabold uppercase border-2 transition-colors cursor-pointer ${
+              className={`flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-semibold transition cursor-pointer ${
                 tab === 'evidence'
-                  ? 'bg-violet-500 text-white border-white shadow-[3px_3px_0px_0px_#ec4899]'
-                  : 'bg-[#0f172a] border-white/60 text-slate-200 hover:border-violet-400'
+                  ? 'bg-gradient-to-r from-violet-500 to-indigo-500 text-white shadow-sm'
+                  : 'text-slate-300 hover:text-white hover:bg-white/[0.06]'
               }`}
             >
               <FileSearch className="w-3.5 h-3.5 shrink-0" />
@@ -659,10 +655,10 @@ export function DetectiveGame({
             <button
               type="button"
               onClick={() => setTab('suspects')}
-              className={`flex items-center justify-center gap-1.5 px-2 py-2.5 text-[11px] sm:text-xs font-extrabold uppercase border-2 transition-colors cursor-pointer ${
+              className={`flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-semibold transition cursor-pointer ${
                 tab === 'suspects'
-                  ? 'bg-amber-400 text-black border-black shadow-[3px_3px_0px_0px_#f97316]'
-                  : 'bg-[#0f172a] border-white/60 text-slate-200 hover:border-amber-400'
+                  ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-sm'
+                  : 'text-slate-300 hover:text-white hover:bg-white/[0.06]'
               }`}
             >
               <UserCheck className="w-3.5 h-3.5 shrink-0" />
@@ -671,10 +667,10 @@ export function DetectiveGame({
             <button
               type="button"
               onClick={() => setTab('warrant')}
-              className={`flex items-center justify-center gap-1.5 px-2 py-2.5 text-[11px] sm:text-xs font-extrabold uppercase border-2 transition-colors cursor-pointer ${
+              className={`flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-semibold transition cursor-pointer ${
                 tab === 'warrant'
-                  ? 'bg-rose-500 text-white border-white shadow-[3px_3px_0px_0px_#facc15]'
-                  : 'bg-[#0f172a] border-white/60 text-slate-200 hover:border-rose-400'
+                  ? 'bg-gradient-to-r from-rose-500 to-pink-500 text-white shadow-sm'
+                  : 'text-slate-300 hover:text-white hover:bg-white/[0.06]'
               }`}
             >
               <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
@@ -691,41 +687,33 @@ export function DetectiveGame({
                 return (
                   <div
                     key={ev.id}
-                    className={`flex flex-col justify-between p-4 border-2 transition-colors ${
+                    className={`flex flex-col justify-between rounded-2xl p-4 border transition ${
                       focused
-                        ? 'bg-amber-300 text-black border-black shadow-[4px_4px_0px_0px_#a855f7]'
+                        ? 'bg-violet-500/20 text-white border-violet-300/60 shadow-lg shadow-violet-500/15'
                         : scanned
-                          ? 'bg-[#1e1635] text-white border-emerald-400 shadow-[4px_4px_0px_0px_#10b981]'
-                          : 'bg-[#0f172a] text-white border-white/70 shadow-[3px_3px_0px_0px_#000000]'
+                          ? 'bg-emerald-500/10 text-white border-emerald-400/40'
+                          : 'bg-white/[0.05] text-white border-white/10 hover:bg-white/[0.08]'
                     }`}
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-display text-sm font-bold uppercase">{ev.title}</span>
+                        <span className="text-sm font-bold text-white">{ev.title}</span>
                         <Fingerprint
-                          className={`w-4 h-4 ${
-                            focused ? 'text-violet-800' : scanned ? 'text-emerald-400' : 'text-amber-300'
+                          className={`w-4 h-4 shrink-0 ${
+                            focused ? 'text-violet-300' : scanned ? 'text-emerald-300' : 'text-amber-300'
                           }`}
                         />
                       </div>
-                      <div
-                        className={`text-[11px] font-bold mt-0.5 ${
-                          focused ? 'text-violet-900' : 'text-violet-300'
-                        }`}
-                      >
+                      <div className="text-[11px] font-medium text-violet-300 mt-0.5">
                         {ev.location}
                       </div>
-                      <p
-                        className={`mt-2 text-xs leading-relaxed ${
-                          focused ? 'text-slate-900' : 'text-slate-200'
-                        }`}
-                      >
+                      <p className="mt-2 text-xs text-slate-300 leading-relaxed">
                         {ev.surfaceNote}
                       </p>
 
                       {scanned && (
-                        <div className="mt-3 bg-emerald-400 text-black border-2 border-black p-2.5 text-xs leading-relaxed">
-                          <strong>Lab Scan:</strong> {ev.forensicScan}
+                        <div className="mt-3 rounded-xl bg-emerald-400/15 border border-emerald-300/30 p-2.5 text-xs text-emerald-100 leading-relaxed">
+                          <strong className="text-emerald-300">Lab Scan:</strong> {ev.forensicScan}
                         </div>
                       )}
                     </div>
@@ -733,10 +721,10 @@ export function DetectiveGame({
                     <button
                       type="button"
                       onClick={() => scanEvidence(ev.id)}
-                      className={`mt-4 flex items-center justify-center gap-1.5 w-full border-2 py-2 text-xs font-extrabold uppercase cursor-pointer ${
+                      className={`mt-4 flex items-center justify-center gap-1.5 w-full rounded-full py-2 text-xs font-semibold transition cursor-pointer ${
                         scanned
-                          ? 'bg-white text-black border-black hover:bg-amber-200'
-                          : 'bg-violet-500 hover:bg-violet-400 text-white border-white'
+                          ? 'bg-white/15 hover:bg-white/25 text-white'
+                          : 'bg-gradient-to-r from-violet-500 to-indigo-500 hover:brightness-110 text-white shadow-lg shadow-violet-500/20'
                       }`}
                     >
                       <Search className="w-3.5 h-3.5" />
@@ -759,25 +747,25 @@ export function DetectiveGame({
                 return (
                   <div
                     key={s.id}
-                    className="flex flex-col justify-between bg-[#0f172a] border-2 border-white shadow-[4px_4px_0px_0px_#a855f7] p-4"
+                    className="flex flex-col justify-between rounded-2xl bg-white/[0.05] border border-white/10 p-4"
                   >
                     <div>
                       <div className="flex items-center gap-3">
                         <SuspectPortraitGraphic badgeCode={s.badgeCode} pressed={pressed} />
                         <div className="min-w-0">
-                          <div className="font-display text-base font-bold uppercase text-white truncate">
+                          <div className="text-base font-bold text-white truncate">
                             {s.name}
                           </div>
-                          <div className="text-xs font-bold text-amber-300">{s.role}</div>
+                          <div className="text-xs font-medium text-amber-300">{s.role}</div>
                         </div>
                       </div>
-                      <p className="mt-3 text-xs text-slate-200 leading-relaxed">
+                      <p className="mt-3 text-xs text-slate-300 leading-relaxed">
                         &ldquo;{s.alibi}&rdquo;
                       </p>
 
                       {pressed && (
-                        <div className="mt-3 bg-rose-500 text-white border-2 border-white p-2.5 text-xs leading-relaxed">
-                          <strong>Cross-Exam:</strong> {s.pressResponse}
+                        <div className="mt-3 rounded-xl bg-rose-500/20 border border-rose-400/35 p-2.5 text-xs text-rose-100 leading-relaxed">
+                          <strong className="text-rose-300">Cross-Exam:</strong> {s.pressResponse}
                         </div>
                       )}
                     </div>
@@ -786,7 +774,7 @@ export function DetectiveGame({
                       type="button"
                       disabled={!canPress || pressed}
                       onClick={() => pressSuspect(s)}
-                      className="mt-4 w-full bg-amber-400 hover:bg-amber-300 disabled:bg-slate-800 disabled:text-slate-400 border-2 border-black disabled:border-white/30 py-2 px-2 text-xs font-extrabold uppercase text-black cursor-pointer disabled:cursor-not-allowed"
+                      className="mt-4 w-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500 disabled:from-white/10 disabled:to-white/10 disabled:text-slate-400 py-2 px-3 text-xs font-bold text-slate-950 transition cursor-pointer disabled:cursor-not-allowed"
                     >
                       {pressed
                         ? 'Statement Recorded'
@@ -804,20 +792,20 @@ export function DetectiveGame({
           {tab === 'warrant' && (
             <div className="mt-4 space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <div className="bg-[#0f172a] border-2 border-white shadow-[4px_4px_0px_0px_#a855f7] p-3.5">
-                  <div className="text-xs font-extrabold uppercase text-violet-300 mb-2">
+                <div className="rounded-2xl bg-white/[0.05] border border-white/10 p-4">
+                  <div className="text-xs font-semibold text-violet-300 mb-2.5">
                     Prime Suspect
                   </div>
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     {currentCase.suspects.map((s) => (
                       <button
                         key={s.id}
                         type="button"
                         onClick={() => setCulpritId(s.id)}
-                        className={`w-full text-left px-3 py-2 text-xs font-bold border-2 cursor-pointer ${
+                        className={`w-full text-left rounded-xl px-3 py-2 text-xs font-medium border transition cursor-pointer ${
                           culpritId === s.id
-                            ? 'bg-violet-500 text-white border-white shadow-[2px_2px_0px_0px_#ec4899]'
-                            : 'bg-[#1e1635] text-slate-200 border-white/50 hover:border-violet-400'
+                            ? 'bg-violet-500/30 text-white border-violet-300/60'
+                            : 'bg-white/[0.04] text-slate-300 border-white/10 hover:bg-white/[0.08]'
                         }`}
                       >
                         {s.name} · {s.role}
@@ -826,20 +814,20 @@ export function DetectiveGame({
                   </div>
                 </div>
 
-                <div className="bg-[#0f172a] border-2 border-white shadow-[4px_4px_0px_0px_#f59e0b] p-3.5">
-                  <div className="text-xs font-extrabold uppercase text-amber-300 mb-2">
+                <div className="rounded-2xl bg-white/[0.05] border border-white/10 p-4">
+                  <div className="text-xs font-semibold text-amber-300 mb-2.5">
                     Method of Crime
                   </div>
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     {currentCase.methods.map((m) => (
                       <button
                         key={m}
                         type="button"
                         onClick={() => setMethod(m)}
-                        className={`w-full text-left px-3 py-2 text-xs font-bold border-2 cursor-pointer ${
+                        className={`w-full text-left rounded-xl px-3 py-2 text-xs font-medium border transition cursor-pointer ${
                           method === m
-                            ? 'bg-amber-400 text-black border-black shadow-[2px_2px_0px_0px_#f97316]'
-                            : 'bg-[#1e1635] text-slate-200 border-white/50 hover:border-amber-400'
+                            ? 'bg-amber-400/25 text-white border-amber-300/60'
+                            : 'bg-white/[0.04] text-slate-300 border-white/10 hover:bg-white/[0.08]'
                         }`}
                       >
                         {m}
@@ -848,20 +836,20 @@ export function DetectiveGame({
                   </div>
                 </div>
 
-                <div className="bg-[#0f172a] border-2 border-white shadow-[4px_4px_0px_0px_#ec4899] p-3.5">
-                  <div className="text-xs font-extrabold uppercase text-pink-300 mb-2">
+                <div className="rounded-2xl bg-white/[0.05] border border-white/10 p-4">
+                  <div className="text-xs font-semibold text-rose-300 mb-2.5">
                     Primary Motive
                   </div>
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     {currentCase.motives.map((mot) => (
                       <button
                         key={mot}
                         type="button"
                         onClick={() => setMotive(mot)}
-                        className={`w-full text-left px-3 py-2 text-xs font-bold border-2 cursor-pointer ${
+                        className={`w-full text-left rounded-xl px-3 py-2 text-xs font-medium border transition cursor-pointer ${
                           motive === mot
-                            ? 'bg-rose-500 text-white border-white shadow-[2px_2px_0px_0px_#facc15]'
-                            : 'bg-[#1e1635] text-slate-200 border-white/50 hover:border-rose-400'
+                            ? 'bg-rose-500/25 text-white border-rose-300/60'
+                            : 'bg-white/[0.04] text-slate-300 border-white/10 hover:bg-white/[0.08]'
                         }`}
                       >
                         {mot}
@@ -875,29 +863,25 @@ export function DetectiveGame({
                 type="button"
                 disabled={!culpritId || !method || !motive}
                 onClick={submitWarrant}
-                className="w-full sm:w-auto px-6 py-2.5 bg-rose-500 hover:bg-rose-400 disabled:bg-slate-800 disabled:text-slate-500 border-2 border-white disabled:border-white/30 shadow-[4px_4px_0px_0px_#facc15] font-display text-sm font-bold uppercase text-white cursor-pointer disabled:cursor-not-allowed"
+                className="w-full sm:w-auto rounded-full px-7 py-2.5 bg-gradient-to-r from-rose-500 to-pink-500 hover:brightness-110 disabled:from-white/10 disabled:to-white/10 disabled:text-slate-500 shadow-lg shadow-rose-500/25 disabled:shadow-none text-sm font-bold text-white transition cursor-pointer disabled:cursor-not-allowed"
               >
                 Issue Arrest Warrant
               </button>
 
               {verdictResult && (
                 <div
-                  className={`p-4 border-2 text-sm ${
+                  className={`rounded-2xl p-4 border text-sm ${
                     verdictResult.correct
-                      ? 'bg-emerald-400 text-black border-black shadow-[4px_4px_0px_0px_#a855f7]'
-                      : 'bg-rose-950 text-white border-rose-400 shadow-[4px_4px_0px_0px_#000000]'
+                      ? 'bg-emerald-500/20 text-emerald-100 border-emerald-400/40'
+                      : 'bg-rose-500/20 text-rose-100 border-rose-400/40'
                   }`}
                 >
-                  <div className="font-display font-bold uppercase text-base">
+                  <div className="font-bold text-base text-white">
                     {verdictResult.correct
                       ? `Case Closed · Detective Rank ${verdictResult.rank}`
                       : 'Warrant Rejected'}
                   </div>
-                  <p
-                    className={`mt-1 text-xs leading-relaxed ${
-                      verdictResult.correct ? 'text-slate-900' : 'text-rose-100'
-                    }`}
-                  >
+                  <p className="mt-1 text-xs leading-relaxed opacity-90">
                     {verdictResult.message}
                   </p>
                 </div>

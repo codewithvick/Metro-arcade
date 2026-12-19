@@ -1,94 +1,57 @@
-import {Award, CheckCircle2, Lock, Trophy, X} from 'lucide-react';
+import {useState} from 'react';
+import {Award, CheckCircle2, Coins, Lock, Sparkles, Trophy, X} from 'lucide-react';
 import type {PlayerProgress} from '../game/types';
+import {ACHIEVEMENTS, type AchievementDef} from '../game/missions';
 
 interface StatsModalProps {
   progress: PlayerProgress;
   onClose: () => void;
+  onClaimAchievement?: (achievementId: string, reward: number) => void;
 }
 
-interface BadgeDef {
-  id: string;
-  title: string;
-  desc: string;
-  unlocked: (p: PlayerProgress) => boolean;
-}
-
-const BADGES: BadgeDef[] = [
-  {
-    id: 'runner-500',
-    title: 'Viaduct Sprinter',
-    desc: 'Reach 500 m total distance in Metro Sprint.',
-    unlocked: (p) => p.totalDistance >= 500,
-  },
-  {
-    id: 'runner-2500',
-    title: 'Rail Phantom',
-    desc: 'Reach 2,500 m total distance in Metro Sprint.',
-    unlocked: (p) => p.totalDistance >= 2500,
-  },
-  {
-    id: 'detective-1',
-    title: 'Lead Investigator',
-    desc: 'Solve your first Precinct 9 Casefile.',
-    unlocked: (p) => p.solvedCases.length >= 1,
-  },
-  {
-    id: 'detective-all',
-    title: 'Master Detective',
-    desc: 'Solve all 4 Precinct 9 investigations.',
-    unlocked: (p) => p.solvedCases.length >= 4,
-  },
-  {
-    id: 'fps-ace',
-    title: 'Sector Sweeper',
-    desc: 'Record 10 eliminations in Strike Protocol.',
-    unlocked: (p) => p.totalEliminations >= 10,
-  },
-  {
-    id: 'takedown-king',
-    title: 'Highway Wrecker',
-    desc: 'Trigger 8 traffic/coupe takedowns.',
-    unlocked: (p) => p.totalTakedowns >= 8,
-  },
-  {
-    id: 'gp-winner',
-    title: 'Cobalt Champion',
-    desc: 'Win a 3-lap race in Cobalt GP: Circuit 3D.',
-    unlocked: (p) => p.raceWins >= 1,
-  },
-  {
-    id: 'collector',
-    title: 'Fleet Quartermaster',
-    desc: 'Unlock at least 3 runners or 3 supercars.',
-    unlocked: (p) => p.unlockedSkins.length >= 3 || p.unlockedCars.length >= 3,
-  },
+const CATEGORIES: Array<'All' | AchievementDef['category']> = [
+  'All',
+  'Racing',
+  'Action',
+  'Collection',
+  'Mastery',
 ];
 
-export function StatsModal({progress, onClose}: StatsModalProps) {
-  const unlockedBadges = BADGES.filter((b) => b.unlocked(progress)).length;
+export function StatsModal({progress, onClose, onClaimAchievement}: StatsModalProps) {
+  const [category, setCategory] = useState<'All' | AchievementDef['category']>('All');
+  const claimedSet = new Set(progress.claimedAchievements || []);
+
+  const unlockedCount = ACHIEVEMENTS.filter((a) => a.getValue(progress) >= a.target).length;
+  const filtered =
+    category === 'All' ? ACHIEVEMENTS : ACHIEVEMENTS.filter((a) => a.category === category);
 
   const gameScores = [
-    {label: 'Metro Sprint 3D', value: progress.highScore.toLocaleString()},
-    {label: 'Apex Nitro 8', value: (progress.gameScores['apex-nitro'] || 0).toLocaleString()},
-    {label: 'Cobalt GP: Circuit 3D', value: (progress.gameScores['cobalt-gp'] || 0).toLocaleString()},
-    {label: 'Strike Protocol FPS', value: (progress.gameScores['strike-fps'] || 0).toLocaleString()},
-    {label: 'Casefile Zero 3D', value: `${progress.solvedCases.length}/4 Cases`},
+    {label: 'Metro Sprint 3D', value: progress.highScore.toLocaleString(), accent: '#38bdf8'},
+    {label: 'Apex Nitro 8', value: (progress.gameScores['apex-nitro'] || 0).toLocaleString(), accent: '#f97316'},
+    {label: 'Cobalt GP 3D', value: (progress.gameScores['cobalt-gp'] || 0).toLocaleString(), accent: '#06b6d4'},
+    {label: 'Strike Protocol', value: (progress.gameScores['strike-fps'] || 0).toLocaleString(), accent: '#ef4444'},
+    {label: 'Casefile Zero 3D', value: `${progress.solvedCases.length}/4 Solved`, accent: '#10b981'},
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-2.5 sm:p-5">
-      <div className="w-full max-w-3xl max-h-[94vh] overflow-y-auto bg-[#081512] border-2 border-emerald-400 shadow-[6px_6px_0px_0px_#facc15] p-4 sm:p-6">
-        <div className="flex items-start justify-between gap-3 pb-3.5 border-b-2 border-emerald-400/25">
-          <div className="flex items-center gap-2.5">
-            <div className="bg-amber-400 border-2 border-black p-1.5 shadow-[2px_2px_0px_0px_#10b981]">
-              <Trophy className="w-5 h-5 text-black" />
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-md"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-3xl max-h-[90vh] flex flex-col rounded-3xl bg-slate-900/80 backdrop-blur-xl border border-white/15 shadow-[0_24px_80px_rgba(2,6,23,0.55)] overflow-hidden text-white"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="px-6 py-5 border-b border-white/10 flex items-center justify-between gap-4 bg-gradient-to-r from-amber-500/15 via-transparent to-sky-500/15">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-lg shadow-amber-500/25">
+              <Trophy className="w-5 h-5 text-slate-950" />
             </div>
             <div>
-              <h2 className="font-display text-lg sm:text-xl font-bold uppercase text-white">
-                Operator Career Stats &amp; Badges
-              </h2>
-              <p className="text-xs font-bold text-emerald-300 tabular-nums">
-                {unlockedBadges}/{BADGES.length} Achievement Badges Earned
+              <h2 className="text-xl font-bold tracking-tight">Career Stats &amp; Achievements</h2>
+              <p className="text-xs text-slate-300 tabular-nums mt-0.5">
+                {unlockedCount}/{ACHIEVEMENTS.length} Achievements Unlocked
               </p>
             </div>
           </div>
@@ -97,92 +60,161 @@ export function StatsModal({progress, onClose}: StatsModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close stats"
-            className="bg-rose-400 text-black hover:bg-rose-300 border-2 border-black shadow-[3px_3px_0px_0px_#facc15] p-2 cursor-pointer"
+            className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4 text-white" />
           </button>
         </div>
 
-        {/* Career Totals */}
-        <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5 tabular-nums">
-          <div className="bg-cyan-300 text-black border-2 border-black shadow-[4px_4px_0px_0px_#facc15] p-3">
-            <div className="text-[10px] font-extrabold uppercase text-cyan-950">Total Distance</div>
-            <div className="mt-1 font-display text-xl font-bold">
-              {progress.totalDistance.toLocaleString()} m
-            </div>
-          </div>
-          <div className="bg-[#15102b] border-2 border-violet-400 shadow-[4px_4px_0px_0px_#000000] p-3">
-            <div className="text-[10px] font-extrabold uppercase text-violet-300">Cases Solved</div>
-            <div className="mt-1 font-display text-xl font-bold text-white">
-              {progress.solvedCases.length}/4
-            </div>
-          </div>
-          <div className="bg-[#1c130a] border-2 border-amber-400 shadow-[4px_4px_0px_0px_#000000] p-3">
-            <div className="text-[10px] font-extrabold uppercase text-amber-300">Eliminations</div>
-            <div className="mt-1 font-display text-xl font-bold text-white">
-              {progress.totalEliminations}
-            </div>
-          </div>
-          <div className="bg-emerald-400 text-black border-2 border-black shadow-[4px_4px_0px_0px_#f97316] p-3">
-            <div className="text-[10px] font-extrabold uppercase text-emerald-950">Wins &amp; Smashes</div>
-            <div className="mt-1 font-display text-xl font-bold">
-              {progress.raceWins}W / {progress.totalTakedowns}T
-            </div>
-          </div>
-        </div>
-
-        {/* 3D Game High Scores */}
-        <div className="mt-4 bg-[#0b1d17] border-2 border-emerald-400 shadow-[4px_4px_0px_0px_#000000] p-4">
-          <div className="text-xs font-extrabold uppercase text-amber-300 mb-3">
-            3D Suite High Scores
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {gameScores.map((gs) => (
-              <div
-                key={gs.label}
-                className="flex items-center justify-between bg-black/75 border-2 border-emerald-400/50 px-3 py-2 text-xs"
-              >
-                <span className="font-bold text-slate-200">{gs.label}</span>
-                <span className="font-display font-bold text-amber-300 tabular-nums">{gs.value}</span>
+        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+          {/* Career Totals */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
+            <div className="rounded-2xl bg-white/[0.06] border border-white/10 p-3.5">
+              <div className="text-[11px] font-medium text-sky-300">Total Distance</div>
+              <div className="mt-1 text-xl font-bold text-white">
+                {progress.totalDistance.toLocaleString()} m
               </div>
-            ))}
+            </div>
+            <div className="rounded-2xl bg-white/[0.06] border border-white/10 p-3.5">
+              <div className="text-[11px] font-medium text-emerald-300">Race Wins</div>
+              <div className="mt-1 text-xl font-bold text-white">{progress.raceWins}</div>
+            </div>
+            <div className="rounded-2xl bg-white/[0.06] border border-white/10 p-3.5">
+              <div className="text-[11px] font-medium text-orange-300">Takedowns</div>
+              <div className="mt-1 text-xl font-bold text-white">{progress.totalTakedowns}</div>
+            </div>
+            <div className="rounded-2xl bg-white/[0.06] border border-white/10 p-3.5">
+              <div className="text-[11px] font-medium text-rose-300">Eliminations</div>
+              <div className="mt-1 text-xl font-bold text-white">{progress.totalEliminations}</div>
+            </div>
           </div>
-        </div>
 
-        {/* Badges */}
-        <div className="mt-4">
-          <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase text-emerald-300 mb-2.5">
-            <Award className="w-4 h-4 text-amber-300" />
-            Achievement Badges
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {BADGES.map((badge) => {
-              const earned = badge.unlocked(progress);
-              return (
+          {/* Best Scores Strip */}
+          <div className="rounded-2xl bg-white/[0.05] border border-white/10 p-4">
+            <div className="text-xs font-semibold text-slate-300 mb-3">Mode Best Scores</div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              {gameScores.map((gs) => (
                 <div
-                  key={badge.id}
-                  className={`p-3.5 border-2 ${
-                    earned
-                      ? 'bg-amber-300 text-black border-black shadow-[4px_4px_0px_0px_#10b981]'
-                      : 'bg-[#0b1d17] text-white border-white/40 opacity-75'
-                  }`}
+                  key={gs.label}
+                  className="flex items-center justify-between rounded-xl bg-white/[0.05] border border-white/[0.08] px-3 py-2 text-xs"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="font-display text-sm font-bold uppercase">
-                      {badge.title}
-                    </span>
-                    {earned ? (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-800" />
-                    ) : (
-                      <Lock className="w-3.5 h-3.5 text-slate-400" />
-                    )}
-                  </div>
-                  <p className={`mt-1 text-xs ${earned ? 'text-black/80' : 'text-slate-400'}`}>
-                    {badge.desc}
-                  </p>
+                  <span className="flex items-center gap-2 text-slate-200 font-medium">
+                    <span
+                      className="w-2 h-2 rounded-full"
+                      style={{backgroundColor: gs.accent}}
+                    />
+                    {gs.label}
+                  </span>
+                  <span className="font-bold text-white tabular-nums">{gs.value}</span>
                 </div>
-              );
-            })}
+              ))}
+            </div>
+          </div>
+
+          {/* Achievement Filters */}
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+              <div className="flex items-center gap-2 text-sm font-semibold text-white">
+                <Award className="w-4 h-4 text-amber-300" />
+                Achievements
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {CATEGORIES.map((cat) => {
+                  const active = category === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setCategory(cat)}
+                      className={`px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer ${
+                        active
+                          ? 'bg-sky-500 text-white shadow-sm shadow-sky-500/30'
+                          : 'bg-white/[0.07] text-slate-300 hover:bg-white/[0.14]'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {filtered.map((ach) => {
+                const rawVal = ach.getValue(progress);
+                const val = Math.min(ach.target, rawVal);
+                const pct = Math.min(100, (val / ach.target) * 100);
+                const unlocked = rawVal >= ach.target;
+                const claimed = claimedSet.has(ach.id);
+
+                return (
+                  <div
+                    key={ach.id}
+                    className={`rounded-2xl p-4 border transition ${
+                      unlocked
+                        ? 'bg-gradient-to-br from-white/[0.11] to-white/[0.05] border-white/20'
+                        : 'bg-white/[0.04] border-white/10'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-semibold text-white">{ach.title}</span>
+                          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-white/10 text-slate-300">
+                            {ach.category}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-300 mt-1">{ach.description}</p>
+                      </div>
+                      {claimed ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                      ) : unlocked ? (
+                        <Sparkles className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                      ) : (
+                        <Lock className="w-3.5 h-3.5 text-slate-500 shrink-0 mt-0.5" />
+                      )}
+                    </div>
+
+                    <div className="mt-3 flex items-center gap-3">
+                      <div className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all duration-500"
+                          style={{
+                            width: `${pct}%`,
+                            backgroundColor: unlocked ? '#34d399' : ach.accent,
+                          }}
+                        />
+                      </div>
+                      <span className="text-[11px] text-slate-300 tabular-nums font-medium">
+                        {val.toLocaleString()}/{ach.target.toLocaleString()}
+                      </span>
+                    </div>
+
+                    <div className="mt-3 flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-300 tabular-nums">
+                        <Coins className="w-3.5 h-3.5" />+{ach.reward} Coins
+                      </span>
+
+                      {claimed ? (
+                        <span className="text-[11px] font-semibold text-emerald-300">Claimed</span>
+                      ) : unlocked && onClaimAchievement ? (
+                        <button
+                          type="button"
+                          onClick={() => onClaimAchievement(ach.id, ach.reward)}
+                          className="px-3 py-1 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 text-[11px] font-bold hover:scale-105 active:scale-95 transition cursor-pointer"
+                        >
+                          Claim
+                        </button>
+                      ) : (
+                        <span className="text-[11px] text-slate-400">
+                          {unlocked ? 'Unlocked' : 'In Progress'}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>

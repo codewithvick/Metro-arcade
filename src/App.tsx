@@ -2,10 +2,19 @@ import {useCallback, useEffect, useState} from 'react';
 import {ArcadeHub, type GameId} from './components/ArcadeHub';
 import {ArmoryView} from './components/ArmoryView';
 import {MetroSprintView} from './components/MetroSprintView';
+import {MissionsModal} from './components/MissionsModal';
 import {SettingsModal} from './components/SettingsModal';
 import {StatsModal} from './components/StatsModal';
 import {StoryCodexModal} from './components/StoryCodexModal';
 import {preloadOfflineModels} from './game/gltfAssets';
+import {
+  DAILY_BONUS_REWARD,
+  createEmptyDailyState,
+  ensureDailyState,
+  getLocalDateKey,
+  recordMissionProgress,
+  type MissionGameLink,
+} from './game/missions';
 import {
   CAR_STYLES,
   CHARACTER_SKINS,
@@ -26,9 +35,10 @@ import {CircuitRace3D} from './games/CircuitRace3D';
 import {DetectiveGame} from './games/DetectiveGame';
 
 export default function App() {
-  const [progress, setProgress] = useState<PlayerProgress>(() => loadProgress());
+  const [progress, setProgress] = useState<PlayerProgress>(() => ensureDailyState(loadProgress()));
   const [activeGame, setActiveGame] = useState<GameId | null>(null);
   const [showArmory, setShowArmory] = useState(false);
+  const [showMissions, setShowMissions] = useState(false);
   const [showStory, setShowStory] = useState(false);
   const [showStats, setShowStats] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -43,22 +53,99 @@ export default function App() {
     soundFX.setVolume(progress.settings.soundVolume);
   }, [progress]);
 
-  const handleCaseSolved = useCallback(
-    (caseId: string, scoreEarned: number, coinsEarned: number) => {
-      setProgress((prev) => ({
-        ...prev,
-        coins: prev.coins + coinsEarned,
-        solvedCases: prev.solvedCases.includes(caseId)
-          ? prev.solvedCases
-          : [...prev.solvedCases, caseId],
-        gameScores: {
-          ...prev.gameScores,
-          detective: Math.max(prev.gameScores.detective || 0, scoreEarned),
-        },
-      }));
+  // Wrap MetroSprintView progress updates so daily missions also advance automatically
+  const handleMetroProgressUpdate = useCallback(
+    (updater: PlayerProgress | ((prev: PlayerProgress) => PlayerProgress)) => {
+      setProgress((prev) => {
+        const next = typeof updater === 'function' ? updater(prev) : updater;
+        const deltaRuns = Math.max(0, next.totalRuns - prev.totalRuns);
+        const deltaDist = Math.max(0, next.totalDistance - prev.totalDistance);
+        const deltaCoins = Math.max(0, next.coins - prev.coins);
+        const deltaTakedowns = Math.max(0, next.totalTakedowns - prev.totalTakedowns);
+        if (deltaRuns === 0 && deltaDist === 0 && deltaCoins === 0 && deltaTakedowns === 0) {
+          return next;
+        }
+        return recordMissionProgress(next, {
+          runs: deltaRuns,
+          distance: deltaDist,
+          coinsEarned: deltaCoins,
+          takedowns: deltaTakedowns,
+        });
+      });
     },
     [],
   );
+
+  const handleCaseSolved = useCallback(
+    (caseId: string, scoreEarned: number, coinsEarned: number) => {
+      setProgress((prev) => {
+        const alreadySolved = prev.solvedCases.includes(caseId);
+        const updated: PlayerProgress = {
+          ...prev,
+          totalRuns: prev.totalRuns + 1,
+          coins: prev.coins + coinsEarned,
+          solvedCases: alreadySolved ? prev.solvedCases : [...prev.solvedCases, caseId],
+          gameScores: {
+            ...prev.gameScores,
+            detective: Math.max(prev.gameScores.detective || 0, scoreEarned),
+          },
+        };
+        return recordMissionProgress(updated, {
+          runs: 1,
+          casesSolved: alreadySolved ? 0 : 1,
+          coinsEarned,
+        });
+      });
+    },
+    [],
+  );
+
+  const handleClaimMission = useCallback((missionId: string, reward: number) => {
+    setProgress((prev) => {
+      const today = getLocalDateKey();
+      const base = ensureDailyState(prev);
+      if (base.dailyMissions.claimedIds.includes(missionId)) return base;
+      soundFX.playUnlock();
+      return {
+        ...base,
+        coins: base.coins + reward,
+        dailyMissions: {
+          ...base.dailyMissions,
+          dateKey: today,
+          claimedIds: [...base.dailyMissions.claimedIds, missionId],
+        },
+      };
+    });
+  }, []);
+
+  const handleClaimDailyBonus = useCallback(() => {
+    setProgress((prev) => {
+      const base = ensureDailyState(prev);
+      if (base.dailyMissions.bonusClaimed) return base;
+      soundFX.playUnlock();
+      return {
+        ...base,
+        coins: base.coins + DAILY_BONUS_REWARD,
+        dailyMissions: {
+          ...base.dailyMissions,
+          bonusClaimed: true,
+        },
+      };
+    });
+  }, []);
+
+  const handleClaimAchievement = useCallback((achievementId: string, reward: number) => {
+    setProgress((prev) => {
+      const claimed = prev.claimedAchievements || [];
+      if (claimed.includes(achievementId)) return prev;
+      soundFX.playUnlock();
+      return {
+        ...prev,
+        coins: prev.coins + reward,
+        claimedAchievements: [...claimed, achievementId],
+      };
+    });
+  }, []);
 
   const handleSelectOrBuySkin = useCallback((skinId: string) => {
     const skin = CHARACTER_SKINS.find((s) => s.id === skinId);
@@ -198,8 +285,16 @@ export default function App() {
       settings: {...DEFAULT_SETTINGS},
       gameScores: {},
       solvedCases: [],
+      dailyMissions: createEmptyDailyState(),
+      claimedAchievements: [],
     });
     soundFX.playLaneSwitch();
+  }, []);
+
+  const handleLaunchFromMission = useCallback((link: MissionGameLink) => {
+    setShowArmory(false);
+    setShowMissions(false);
+    setActiveGame(link === 'any' ? 'cobalt-gp' : link);
   }, []);
 
   const exitToHub = useCallback(() => {
@@ -208,7 +303,7 @@ export default function App() {
   }, []);
 
   return (
-    <div className="w-full h-full bg-[#060912] text-white">
+    <div className="w-full h-full bg-slate-950 text-white">
       {!activeGame && !showArmory && (
         <ArcadeHub
           progress={progress}
@@ -216,6 +311,8 @@ export default function App() {
             setShowArmory(false);
             setActiveGame(id);
           }}
+          onSelectCar={handleSelectOrBuyCar}
+          onOpenMissions={() => setShowMissions(true)}
           onOpenArmory={() => setShowArmory(true)}
           onOpenStory={() => setShowStory(true)}
           onOpenStats={() => setShowStats(true)}
@@ -244,7 +341,7 @@ export default function App() {
       {activeGame === 'metro-sprint' && (
         <MetroSprintView
           progress={progress}
-          onUpdateProgress={setProgress}
+          onUpdateProgress={handleMetroProgressUpdate}
           onToggleSound={handleToggleSound}
           onOpenSettings={() => setShowSettings(true)}
           onOpenArmory={() => {
@@ -265,16 +362,22 @@ export default function App() {
           settings={progress.settings}
           onSelectOrBuyCar={handleSelectOrBuyCar}
           onFinishRun={(score, coinsEarned, distanceMeters, takedowns) =>
-            setProgress((prev) => ({
-              ...prev,
-              coins: prev.coins + coinsEarned,
-              totalDistance: prev.totalDistance + distanceMeters,
-              totalTakedowns: prev.totalTakedowns + takedowns,
-              gameScores: {
-                ...prev.gameScores,
-                'apex-nitro': Math.max(prev.gameScores['apex-nitro'] || 0, score),
-              },
-            }))
+            setProgress((prev) =>
+              recordMissionProgress(
+                {
+                  ...prev,
+                  totalRuns: prev.totalRuns + 1,
+                  coins: prev.coins + coinsEarned,
+                  totalDistance: prev.totalDistance + distanceMeters,
+                  totalTakedowns: prev.totalTakedowns + takedowns,
+                  gameScores: {
+                    ...prev.gameScores,
+                    'apex-nitro': Math.max(prev.gameScores['apex-nitro'] || 0, score),
+                  },
+                },
+                {runs: 1, takedowns, coinsEarned},
+              ),
+            )
           }
           onExit={exitToHub}
         />
@@ -289,16 +392,22 @@ export default function App() {
           settings={progress.settings}
           onSelectOrBuyCar={handleSelectOrBuyCar}
           onFinishRun={(score, coinsEarned, distanceMeters, wonRace) =>
-            setProgress((prev) => ({
-              ...prev,
-              coins: prev.coins + coinsEarned,
-              totalDistance: prev.totalDistance + distanceMeters,
-              raceWins: prev.raceWins + (wonRace ? 1 : 0),
-              gameScores: {
-                ...prev.gameScores,
-                'cobalt-gp': Math.max(prev.gameScores['cobalt-gp'] || 0, score),
-              },
-            }))
+            setProgress((prev) =>
+              recordMissionProgress(
+                {
+                  ...prev,
+                  totalRuns: prev.totalRuns + 1,
+                  coins: prev.coins + coinsEarned,
+                  totalDistance: prev.totalDistance + distanceMeters,
+                  raceWins: prev.raceWins + (wonRace ? 1 : 0),
+                  gameScores: {
+                    ...prev.gameScores,
+                    'cobalt-gp': Math.max(prev.gameScores['cobalt-gp'] || 0, score),
+                  },
+                },
+                {runs: 1, raceWins: wonRace ? 1 : 0, coinsEarned},
+              ),
+            )
           }
           onExit={exitToHub}
         />
@@ -314,15 +423,21 @@ export default function App() {
           onSelectWeapon={handleSelectWeapon}
           onOpenSettings={() => setShowSettings(true)}
           onFinishRun={(score, coinsEarned, eliminations) =>
-            setProgress((prev) => ({
-              ...prev,
-              coins: prev.coins + coinsEarned,
-              totalEliminations: prev.totalEliminations + eliminations,
-              gameScores: {
-                ...prev.gameScores,
-                'strike-fps': Math.max(prev.gameScores['strike-fps'] || 0, score),
-              },
-            }))
+            setProgress((prev) =>
+              recordMissionProgress(
+                {
+                  ...prev,
+                  totalRuns: prev.totalRuns + 1,
+                  coins: prev.coins + coinsEarned,
+                  totalEliminations: prev.totalEliminations + eliminations,
+                  gameScores: {
+                    ...prev.gameScores,
+                    'strike-fps': Math.max(prev.gameScores['strike-fps'] || 0, score),
+                  },
+                },
+                {runs: 1, eliminations, coinsEarned},
+              ),
+            )
           }
           onExit={exitToHub}
         />
@@ -337,6 +452,15 @@ export default function App() {
         />
       )}
 
+      <MissionsModal
+        open={showMissions}
+        progress={progress}
+        onClose={() => setShowMissions(false)}
+        onClaimMission={handleClaimMission}
+        onClaimDailyBonus={handleClaimDailyBonus}
+        onLaunchGame={handleLaunchFromMission}
+      />
+
       {showStory && (
         <StoryCodexModal
           progress={progress}
@@ -349,7 +473,11 @@ export default function App() {
       )}
 
       {showStats && (
-        <StatsModal progress={progress} onClose={() => setShowStats(false)} />
+        <StatsModal
+          progress={progress}
+          onClaimAchievement={handleClaimAchievement}
+          onClose={() => setShowStats(false)}
+        />
       )}
 
       {showSettings && (

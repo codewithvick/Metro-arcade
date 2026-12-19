@@ -18,10 +18,14 @@ import {
   type GltfCarInstance,
   type TrafficModelId,
 } from '../game/gltfAssets';
+import {createCustomVehicle, isCustomProceduralCar} from '../game/customVehicles';
 import {buildCyberCar, buildTankCar} from '../game/models';
 import {
   TRACK_LOCATIONS,
   buildPalmTree,
+  createCoastalAsphaltTexture,
+  createCurbTexture,
+  createSandTexture,
   createSkyDome,
   type TrackLocationId,
 } from '../game/scenery';
@@ -184,7 +188,7 @@ export function CircuitRace3D({
 }: CircuitRace3DProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [phase, setPhase] = useState<'menu' | 'playing' | 'finished'>('menu');
-  const [locationId, setLocationId] = useState<TrackLocationId>('cobalt-city');
+  const [locationId, setLocationId] = useState<TrackLocationId>('barcelona');
   const [hud, setHud] = useState<{
     speedKmh: number;
     lap: number;
@@ -242,7 +246,8 @@ export function CircuitRace3D({
       return item;
     };
 
-    const skyDome = createSkyDome(loc.skyTop, loc.skyMid, loc.skyBottom, track, 300);
+    const isCoastal = locationId === 'barcelona';
+    const skyDome = createSkyDome(loc.skyTop, loc.skyMid, loc.skyBottom, track, 300, isCoastal);
     scene.add(skyDome);
 
     const camera = new THREE.PerspectiveCamera(
@@ -294,35 +299,40 @@ export function CircuitRace3D({
       Math.min(8, renderer.capabilities.getMaxAnisotropy()),
     );
 
-    // Biome Ground & Infield
+    // Biome Ground & Infield (golden-hour coastal turquoise ocean + sunlit sand beach)
     const groundColor =
-      locationId === 'barcelona' ? 0x0284c7 : locationId === 'nevada' ? 0xd99b66 : 0x1e293b;
+      locationId === 'barcelona' ? 0x0891b2 : locationId === 'nevada' ? 0xd99b66 : 0x1e293b;
     const groundMat = track(
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshPhysicalMaterial({
         color: groundColor,
-        roughness: locationId === 'barcelona' ? 0.18 : 0.88,
-        metalness: locationId === 'barcelona' ? 0.42 : 0.08,
+        roughness: locationId === 'barcelona' ? 0.16 : 0.88,
+        metalness: locationId === 'barcelona' ? 0.25 : 0.08,
+        clearcoat: locationId === 'barcelona' ? 1.0 : 0,
       }),
     );
     const ground = new THREE.Mesh(track(new THREE.PlaneGeometry(460, 460)), groundMat);
     ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.05;
+    ground.position.y = -0.06;
     scene.add(ground);
 
-    const infieldColor =
-      locationId === 'barcelona' ? 0xfde68a : locationId === 'nevada' ? 0xc28550 : 0x0f172a;
     const infieldMat = track(
-      new THREE.MeshStandardMaterial({
-        color: infieldColor,
-        roughness: 0.82,
-        metalness: 0.12,
-      }),
+      locationId === 'barcelona'
+        ? new THREE.MeshStandardMaterial({
+            map: createSandTexture(track),
+            roughness: 0.92,
+            metalness: 0.02,
+          })
+        : new THREE.MeshStandardMaterial({
+            color: locationId === 'nevada' ? 0xc28550 : 0x0f172a,
+            roughness: 0.82,
+            metalness: 0.12,
+          }),
     );
     const infield = new THREE.Mesh(
       track(
         new THREE.BoxGeometry(
           STRAIGHT_LEN + 24,
-          0.2,
+          0.22,
           (CURVE_RADIUS - TRACK_HALF_WIDTH - 2) * 2,
         ),
       ),
@@ -334,8 +344,9 @@ export function CircuitRace3D({
     // Biome props around track
     if (locationId === 'barcelona') {
       for (let i = -3; i <= 3; i++) {
-        const p = buildPalmTree(track);
-        p.position.set(i * 14, 0.1, 0);
+        const p = buildPalmTree(track, 6.2 + (Math.abs(i) % 2) * 1.4, i % 2 === 0 ? 0.8 : -0.8);
+        p.position.set(i * 13, 0.1, (i % 2 === 0 ? -1 : 1) * 4.5);
+        p.rotation.y = i * 1.1;
         scene.add(p);
       }
     } else if (locationId === 'nevada') {
@@ -394,55 +405,48 @@ export function CircuitRace3D({
     roadGeo.setIndex(roadIndices);
     roadGeo.computeVertexNormals();
 
-    const trackTex = track(textures.platformConcrete.clone());
-    trackTex.needsUpdate = true;
-    trackTex.repeat.set(1, 1);
+    const roadTex = createCoastalAsphaltTexture(track, true);
+    roadTex.repeat.set(1, 0.08);
     const roadMesh = new THREE.Mesh(
       roadGeo,
       track(
         new THREE.MeshStandardMaterial({
-          map: trackTex,
-          color: 0x334155,
+          map: roadTex,
           roughness: 0.68,
-          metalness: 0.12,
+          metalness: 0.08,
         }),
       ),
     );
     scene.add(roadMesh);
 
+    // Classic painted red-and-white racing curbs on inner & outer borders
+    const curbUvs: number[] = [];
+    for (let i = 0; i <= STEPS; i++) {
+      const s = (i / STEPS) * LAP_LENGTH;
+      curbUvs.push(0, s * 0.25, 1, s * 0.25);
+    }
+    const curbTex = createCurbTexture(track);
+    curbTex.repeat.set(1, 1);
+    const curbMat = track(
+      new THREE.MeshStandardMaterial({
+        map: curbTex,
+        roughness: 0.55,
+      }),
+    );
+
     const innerCurbGeo = track(new THREE.BufferGeometry());
     innerCurbGeo.setAttribute('position', new THREE.Float32BufferAttribute(innerCurbPositions, 3));
+    innerCurbGeo.setAttribute('uv', new THREE.Float32BufferAttribute(curbUvs, 2));
     innerCurbGeo.setIndex(curbIndices);
     innerCurbGeo.computeVertexNormals();
-    scene.add(
-      new THREE.Mesh(
-        innerCurbGeo,
-        track(
-          new THREE.MeshStandardMaterial({
-            color: 0x10b981,
-            emissive: 0x059669,
-            emissiveIntensity: 0.35,
-            roughness: 0.4,
-          }),
-        ),
-      ),
-    );
+    scene.add(new THREE.Mesh(innerCurbGeo, curbMat));
 
     const outerCurbGeo = track(new THREE.BufferGeometry());
     outerCurbGeo.setAttribute('position', new THREE.Float32BufferAttribute(outerCurbPositions, 3));
+    outerCurbGeo.setAttribute('uv', new THREE.Float32BufferAttribute(curbUvs, 2));
     outerCurbGeo.setIndex(curbIndices);
     outerCurbGeo.computeVertexNormals();
-    scene.add(
-      new THREE.Mesh(
-        outerCurbGeo,
-        track(
-          new THREE.MeshStandardMaterial({
-            color: 0xf8fafc,
-            roughness: 0.4,
-          }),
-        ),
-      ),
-    );
+    scene.add(new THREE.Mesh(outerCurbGeo, curbMat));
 
     // Start/Finish Gantry at s = 18
     const finishS = 18;
@@ -617,14 +621,25 @@ export function CircuitRace3D({
       scene.add(pad);
     }
 
-    // Player Car (supports Supercar GLTF & 3D Tank)
+    // Player Vehicle (supports realistic GLTF cars, Tank, Formula, Beach Buggy, Rally & Kekes)
     const playerContainer = new THREE.Group();
     scene.add(playerContainer);
     let playerGltf: GltfCarInstance | null = null;
-    const fallbackPlayerRig =
-      activeCarStyle.modelId === 'tank'
-        ? buildTankCar(activeCarStyle, track)
-        : buildCyberCar(activeCarStyle, track);
+    const isCustom = isCustomProceduralCar(activeCarStyle.modelId);
+    const fallbackPlayerRig = (() => {
+      if (activeCarStyle.modelId === 'tank') return buildTankCar(activeCarStyle, track);
+      if (isCustom) {
+        const inst = createCustomVehicle(activeCarStyle);
+        const flamesGroup = new THREE.Group();
+        inst.nitroFlames.forEach((f) => {
+          f.parent?.remove(f);
+          flamesGroup.add(f);
+        });
+        inst.root.add(flamesGroup);
+        return {root: inst.root, wheels: inst.wheels, nitroFlames: flamesGroup};
+      }
+      return buildCyberCar(activeCarStyle, track);
+    })();
     const fallbackPlayer = fallbackPlayerRig.root;
     playerContainer.add(fallbackPlayer);
 
@@ -637,8 +652,8 @@ export function CircuitRace3D({
       life: number;
       maxLife: number;
     }> = [];
-    const fGeo = track(new THREE.BoxGeometry(0.18, 0.18, 0.4));
-    const fColors = [0xff3b00, 0xf97316, 0xfacc15, 0xffffff];
+    const fGeo = track(new THREE.BoxGeometry(0.16, 0.16, 0.36));
+    const fColors = [0x38bdf8, 0x0ea5e9, 0xf97316, 0xfacc15];
     for (let i = 0; i < 20; i++) {
       const mesh = new THREE.Mesh(
         fGeo,
@@ -646,7 +661,7 @@ export function CircuitRace3D({
           new THREE.MeshBasicMaterial({
             color: fColors[i % fColors.length],
             transparent: true,
-            opacity: 0.9,
+            opacity: 0.86,
           }),
         ),
       );
@@ -658,7 +673,7 @@ export function CircuitRace3D({
     let fireAccum = 0;
 
     let disposed = false;
-    if (activeCarStyle.modelId !== 'tank') {
+    if (activeCarStyle.modelId !== 'tank' && !isCustom) {
       createGltfCarInstance(activeCarStyle)
         .then((inst) => {
           if (disposed) {
@@ -1002,22 +1017,21 @@ export function CircuitRace3D({
     <div className="relative w-full h-full overflow-hidden bg-[#93c5fd] text-white select-none">
       <div ref={mountRef} className="absolute inset-0 w-full h-full" />
 
-      {/* Top Neo-Brutalist HUD: Back + Circuit Minimap | Center Speedometer Arc | Right Pos/Lap */}
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-2.5 sm:p-4 [@media(max-height:500px)]:p-2">
-        <div className="pointer-events-auto flex flex-col items-start gap-2">
+      {/* Top Sleek Glassmorphic HUD */}
+      <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-3 sm:p-5">
+        <div className="pointer-events-auto flex flex-col items-start gap-2.5">
           <button
             type="button"
             onClick={onExit}
-            className="flex items-center gap-1.5 bg-white text-black border-2 border-black shadow-[3px_3px_0px_0px_#10b981] active:translate-x-[2px] active:translate-y-[2px] px-3 py-1.5 text-xs font-extrabold uppercase cursor-pointer"
+            className="flex items-center gap-1.5 rounded-full bg-slate-950/45 hover:bg-slate-900/70 backdrop-blur-md border border-white/25 px-4 py-2 text-xs font-semibold text-white shadow-lg transition cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4 text-emerald-600" />
-            <span className="hidden sm:inline">Showroom</span>
-            <span className="sm:hidden">Hub</span>
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Hub</span>
           </button>
 
           {/* Top-Left Live Oval Circuit Minimap */}
           {phase === 'playing' && (
-            <div className="w-24 h-16 sm:w-32 sm:h-20 [@media(max-height:500px)]:w-22 [@media(max-height:500px)]:h-14 bg-[#071510] border-2 border-emerald-400 shadow-[3px_3px_0px_0px_#facc15] overflow-hidden p-1">
+            <div className="w-28 h-20 sm:w-36 sm:h-24 rounded-2xl bg-slate-950/48 backdrop-blur-md border border-white/20 shadow-xl overflow-hidden p-2">
               <svg viewBox="0 0 120 76" className="w-full h-full">
                 <rect
                   x="16"
@@ -1026,19 +1040,19 @@ export function CircuitRace3D({
                   height="48"
                   rx="24"
                   fill="none"
-                  stroke="rgba(16,185,129,0.45)"
+                  stroke="rgba(255,255,255,0.28)"
                   strokeWidth="6"
                 />
                 {hud.rivalDots.map((dot, idx) => (
-                  <circle key={idx} cx={dot.mx} cy={dot.my} r="3.4" fill="#f97316" />
+                  <circle key={idx} cx={dot.mx} cy={dot.my} r="3.4" fill="#fb923c" />
                 ))}
                 <circle
                   cx={hud.playerDot.mx}
                   cy={hud.playerDot.my}
-                  r="4.2"
-                  fill={hud.nitroActive ? '#f97316' : '#facc15'}
-                  stroke="#ffffff"
-                  strokeWidth="1.2"
+                  r="4.5"
+                  fill={hud.nitroActive ? '#38bdf8' : '#ffffff'}
+                  stroke="#0ea5e9"
+                  strokeWidth="1.5"
                 />
               </svg>
             </div>
@@ -1048,51 +1062,55 @@ export function CircuitRace3D({
         {/* Center Curved Speedometer Arc */}
         {phase === 'playing' && (
           <div className="relative flex flex-col items-center">
-            <div className="relative w-36 sm:w-48 [@media(max-height:500px)]:w-32 h-14 sm:h-18 [@media(max-height:500px)]:h-12 flex flex-col items-center justify-end pb-1">
+            <div className="relative w-36 sm:w-48 h-16 sm:h-20 flex flex-col items-center justify-end pb-1">
               <svg viewBox="0 0 180 76" className="absolute inset-0 w-full h-full overflow-visible">
                 <path
                   d="M 18 64 A 82 82 0 0 1 162 64"
                   fill="none"
-                  stroke="#071510"
-                  strokeWidth="13"
-                  strokeLinecap="butt"
+                  stroke="rgba(15,23,42,0.55)"
+                  strokeWidth="11"
+                  strokeLinecap="round"
                 />
                 <path
                   d="M 18 64 A 82 82 0 0 1 162 64"
                   fill="none"
-                  stroke={hud.nitroActive ? '#f97316' : '#10b981'}
-                  strokeWidth="9"
-                  strokeLinecap="butt"
+                  stroke={hud.nitroActive ? '#38bdf8' : '#22d3ee'}
+                  strokeWidth="8"
+                  strokeLinecap="round"
                   strokeDasharray={arcLen}
                   strokeDashoffset={arcOffset}
                 />
               </svg>
-              <div className="relative flex items-baseline gap-1 bg-[#071510] px-2.5 py-0.5 border-2 border-emerald-400 shadow-[2px_2px_0px_0px_#facc15]">
-                <span className="font-display text-lg sm:text-2xl [@media(max-height:500px)]:text-base font-bold text-white tabular-nums leading-none">
+              <div className="relative flex items-baseline gap-1 rounded-full bg-slate-950/55 backdrop-blur-md border border-white/20 px-3 py-0.5 shadow-lg">
+                <span className="text-xl sm:text-2xl font-extrabold text-white tabular-nums leading-none">
                   {hud.speedKmh}
                 </span>
-                <span className="text-[9px] font-extrabold text-amber-300">KM/H</span>
+                <span className="text-[10px] font-semibold text-sky-300">KM/H</span>
               </div>
             </div>
-            <div className="w-28 sm:w-36 h-2 bg-black border-2 border-emerald-400 overflow-hidden">
+            <div className="w-28 sm:w-36 h-2 rounded-full bg-slate-950/55 backdrop-blur-sm border border-white/20 overflow-hidden mt-1">
               <div
-                className={`h-full transition-all ${hud.nitroActive ? 'bg-orange-500' : 'bg-emerald-400'}`}
+                className={`h-full rounded-full transition-all ${
+                  hud.nitroActive
+                    ? 'bg-gradient-to-r from-sky-300 to-cyan-200'
+                    : 'bg-gradient-to-r from-cyan-400 to-blue-500'
+                }`}
                 style={{width: `${hud.nitro}%`}}
               />
             </div>
           </div>
         )}
 
-        <div className="pointer-events-auto flex items-center gap-2 sm:gap-3 bg-[#071510] border-2 border-emerald-400 shadow-[3px_3px_0px_0px_#facc15] px-3 py-1.5 text-xs font-extrabold tabular-nums">
-          <span className="flex items-center gap-1 text-emerald-400">
-            <Flag className="w-3.5 h-3.5" />
-            LAP {hud.lap}/{TOTAL_LAPS}
+        <div className="pointer-events-auto flex items-center gap-2.5 sm:gap-3.5 rounded-full bg-slate-950/45 backdrop-blur-md border border-white/25 px-4 py-2 text-xs font-semibold tabular-nums shadow-lg">
+          <span className="flex items-center gap-1.5 text-sky-200">
+            <Flag className="w-3.5 h-3.5 text-cyan-300" />
+            Lap {hud.lap}/{TOTAL_LAPS}
           </span>
-          <span className="text-white/30">|</span>
-          <span className="text-amber-300">POS {hud.position}/4</span>
-          <span className="hidden sm:inline text-white/30">|</span>
+          <span className="text-white/25">|</span>
+          <span className="text-amber-300 font-bold">P{hud.position}/4</span>
+          <span className="hidden sm:inline text-white/25">|</span>
           <span className="hidden sm:flex items-center gap-1 text-white">
-            <Trophy className="w-3.5 h-3.5 text-amber-400" />
+            <Trophy className="w-3.5 h-3.5 text-amber-300" />
             {bestScore.toLocaleString()}
           </span>
         </div>
@@ -1100,26 +1118,24 @@ export function CircuitRace3D({
 
       {/* Stage Intro Banner */}
       {phase === 'playing' && hud.introBanner && (
-        <div className="pointer-events-none fixed top-24 sm:top-28 [@media(max-height:500px)]:top-16 left-1/2 -translate-x-1/2 z-20 bg-[#071510] border-2 border-emerald-400 shadow-[5px_5px_0px_0px_#facc15] px-5 py-2 text-center">
-          <div className="font-display text-base sm:text-xl font-bold uppercase tracking-wider text-white">
-            {activeLocation.name} CIRCUIT
+        <div className="pointer-events-none fixed top-24 sm:top-28 left-1/2 -translate-x-1/2 z-20 rounded-2xl bg-slate-950/55 backdrop-blur-md border border-white/25 px-6 py-2.5 text-center shadow-2xl">
+          <div className="text-lg sm:text-xl font-extrabold tracking-tight text-white">
+            {activeLocation.name} GP
           </div>
-          <div className="text-[10px] sm:text-[11px] font-extrabold uppercase text-emerald-300">
-            {activeLocation.subtitle}
-          </div>
+          <div className="text-[11px] font-medium text-sky-200">{activeLocation.subtitle}</div>
         </div>
       )}
 
-      {/* Neo-Brutalist Touch Steering & Fire Nitro */}
+      {/* Sleek Glassmorphic Touch Controls */}
       {phase === 'playing' && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-end justify-between gap-2 p-3 sm:p-5">
-          <div className="pointer-events-auto flex items-center gap-2">
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-end justify-between gap-2 p-4 sm:p-6">
+          <div className="pointer-events-auto flex items-center gap-2.5">
             <button
               type="button"
               onPointerDown={() => (keysRef.current.left = true)}
               onPointerUp={() => (keysRef.current.left = false)}
               onPointerLeave={() => (keysRef.current.left = false)}
-              className="w-14 h-12 sm:h-14 [@media(max-height:500px)]:w-12 [@media(max-height:500px)]:h-11 bg-[#071510] hover:bg-emerald-950 border-2 border-emerald-400 shadow-[3px_3px_0px_0px_#facc15] text-lg font-bold text-white active:bg-emerald-500 active:text-black cursor-pointer"
+              className="w-14 h-14 rounded-full bg-slate-950/48 hover:bg-slate-900/70 backdrop-blur-md border border-white/25 shadow-lg text-lg font-bold text-white active:scale-95 transition cursor-pointer"
             >
               ◀
             </button>
@@ -1128,7 +1144,7 @@ export function CircuitRace3D({
               onPointerDown={() => (keysRef.current.right = true)}
               onPointerUp={() => (keysRef.current.right = false)}
               onPointerLeave={() => (keysRef.current.right = false)}
-              className="w-14 h-12 sm:h-14 [@media(max-height:500px)]:w-12 [@media(max-height:500px)]:h-11 bg-[#071510] hover:bg-emerald-950 border-2 border-emerald-400 shadow-[3px_3px_0px_0px_#facc15] text-lg font-bold text-white active:bg-emerald-500 active:text-black cursor-pointer"
+              className="w-14 h-14 rounded-full bg-slate-950/48 hover:bg-slate-900/70 backdrop-blur-md border border-white/25 shadow-lg text-lg font-bold text-white active:scale-95 transition cursor-pointer"
             >
               ▶
             </button>
@@ -1139,38 +1155,38 @@ export function CircuitRace3D({
             onPointerDown={() => (keysRef.current.boost = true)}
             onPointerUp={() => (keysRef.current.boost = false)}
             onPointerLeave={() => (keysRef.current.boost = false)}
-            className={`pointer-events-auto flex items-center gap-2 px-4 sm:px-5 h-12 sm:h-14 [@media(max-height:500px)]:h-11 border-2 font-display text-xs sm:text-sm font-extrabold uppercase tracking-wide cursor-pointer ${
+            className={`pointer-events-auto flex items-center gap-2 rounded-full px-6 h-14 font-bold text-sm tracking-wide shadow-xl transition active:scale-95 cursor-pointer ${
               hud.nitroActive
-                ? 'bg-orange-500 text-black border-white shadow-[4px_4px_0px_0px_#facc15]'
-                : 'bg-emerald-400 hover:bg-emerald-300 text-black border-black shadow-[4px_4px_0px_0px_#facc15]'
+                ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-orange-500/35'
+                : 'bg-gradient-to-r from-cyan-400 to-blue-600 text-white shadow-sky-500/35'
             }`}
           >
             <Flame className="w-4 h-4" />
-            FIRE NITRO ({hud.nitro}%)
+            NITRO ({hud.nitro}%)
           </button>
         </div>
       )}
 
-      {/* Pre-Race Garage & Circuit Location Selector (Responsive for Mobile Portrait & Landscape!) */}
+      {/* Pre-Race Sleek Glassmorphic Garage & Circuit Selector */}
       {phase === 'menu' && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/55 p-3 sm:p-4">
-          <div className="w-full max-w-2xl max-h-[90vh] flex flex-col bg-[#081512] border-2 border-emerald-400 shadow-[6px_6px_0px_0px_#facc15] p-4 sm:p-6">
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/35 backdrop-blur-sm p-3 sm:p-5">
+          <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl bg-slate-900/78 backdrop-blur-xl border border-white/20 shadow-[0_24px_80px_rgba(2,6,23,0.55)] p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
               <div>
-                <div className="text-[10px] sm:text-xs font-extrabold uppercase text-emerald-400">
-                  CLOSED 3D CIRCUIT CHAMPIONSHIP
+                <div className="text-[11px] font-semibold text-sky-300">
+                  Coastal Circuit Championship · 3 Laps
                 </div>
-                <h1 className="font-display text-xl sm:text-3xl font-bold uppercase text-white">
-                  Cobalt GP: Circuit 3D
+                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+                  Cobalt GP 3D
                 </h1>
               </div>
-              <div className="flex items-center gap-1.5 bg-amber-400 text-black border-2 border-black shadow-[3px_3px_0px_0px_#10b981] px-3 py-1 text-xs font-extrabold tabular-nums">
-                <Coins className="w-3.5 h-3.5 text-black" />
+              <div className="flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-3.5 py-1.5 text-xs font-bold text-white tabular-nums">
+                <Coins className="w-3.5 h-3.5 text-amber-300" />
                 {coins.toLocaleString()}
               </div>
             </div>
 
-            <div className="mt-3 grid grid-cols-3 gap-2 shrink-0">
+            <div className="mt-4 grid grid-cols-3 gap-2 shrink-0">
               {TRACK_LOCATIONS.map((locItem) => {
                 const selected = locationId === locItem.id;
                 return (
@@ -1178,26 +1194,26 @@ export function CircuitRace3D({
                     key={locItem.id}
                     type="button"
                     onClick={() => setLocationId(locItem.id)}
-                    className={`flex items-center gap-2 px-2.5 py-2 text-left border-2 transition-colors cursor-pointer ${
+                    className={`flex items-center gap-2 rounded-2xl px-3 py-2.5 text-left border transition cursor-pointer ${
                       selected
-                        ? 'bg-emerald-400 text-black border-black shadow-[3px_3px_0px_0px_#facc15]'
-                        : 'bg-[#0b1f1a] border-emerald-400/40 text-white hover:border-emerald-300'
+                        ? 'bg-sky-500/85 text-white border-sky-300 shadow-lg shadow-sky-500/20'
+                        : 'bg-white/[0.06] border-white/10 text-slate-200 hover:bg-white/[0.12]'
                     }`}
                   >
-                    <MapPin className={`w-3.5 h-3.5 shrink-0 ${selected ? 'text-black' : 'text-emerald-400'}`} />
+                    <MapPin
+                      className={`w-3.5 h-3.5 shrink-0 ${selected ? 'text-white' : 'text-sky-300'}`}
+                    />
                     <div className="min-w-0">
-                      <div className="font-display text-xs font-bold uppercase truncate">
-                        {locItem.name}
-                      </div>
+                      <div className="text-xs font-bold truncate">{locItem.name}</div>
                     </div>
                   </button>
                 );
               })}
             </div>
 
-            <div className="mt-3 flex-1 min-h-0 overflow-y-auto pr-0.5">
-              <div className="text-[11px] font-extrabold uppercase text-amber-300 mb-2">
-                Select Race Vehicle
+            <div className="mt-4 flex-1 min-h-0 overflow-y-auto pr-1">
+              <div className="text-xs font-semibold text-slate-300 mb-2">
+                Select Race Vehicle ({CAR_STYLES.length} Available)
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {CAR_STYLES.map((car) => {
@@ -1208,16 +1224,16 @@ export function CircuitRace3D({
                       key={car.id}
                       type="button"
                       onClick={() => onSelectOrBuyCar(car.id)}
-                      className={`p-2.5 text-left border-2 transition-colors cursor-pointer ${
+                      className={`rounded-2xl p-3 text-left border transition cursor-pointer ${
                         active
-                          ? 'bg-amber-300 text-black border-black shadow-[4px_4px_0px_0px_#10b981]'
-                          : 'bg-[#0b1f1a] border-white/60 text-white hover:border-emerald-400'
+                          ? 'bg-white/[0.16] border-sky-400/70 text-white shadow-md'
+                          : 'bg-white/[0.05] border-white/10 text-white hover:bg-white/[0.1]'
                       }`}
                     >
-                      <div className="text-xs font-extrabold uppercase truncate">{car.name}</div>
+                      <div className="text-xs font-bold truncate">{car.name}</div>
                       <div
-                        className={`mt-0.5 text-[10px] font-bold uppercase ${
-                          active ? 'text-emerald-900' : 'text-emerald-300'
+                        className={`mt-0.5 text-[11px] font-medium ${
+                          active ? 'text-sky-300' : unlocked ? 'text-slate-300' : 'text-amber-300'
                         }`}
                       >
                         {active ? 'Selected' : unlocked ? car.category : `${car.cost} Coins`}
@@ -1228,16 +1244,16 @@ export function CircuitRace3D({
               </div>
             </div>
 
-            <div className="mt-4 pt-3 border-t-2 border-emerald-400/25 flex flex-wrap items-center justify-between gap-3 shrink-0">
-              <div className="text-[11px] font-medium text-emerald-100/80 hidden sm:block">
-                Steer: A / D or Arrows · Fire Nitro: Space / Shift · Brake: S
+            <div className="mt-4 pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 shrink-0">
+              <div className="text-xs text-slate-300 hidden sm:block">
+                Steer: A/D or Arrows · Nitro: Space/Shift · Brake: S
               </div>
               <button
                 type="button"
                 onClick={() => startTriggerRef.current?.()}
-                className="flex items-center gap-2 bg-emerald-400 hover:bg-emerald-300 border-2 border-black shadow-[4px_4px_0px_0px_#facc15] active:translate-x-[2px] active:translate-y-[2px] px-6 py-2.5 font-display text-sm font-extrabold uppercase text-black cursor-pointer ml-auto"
+                className="flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan-400 via-sky-500 to-blue-600 px-7 py-3 text-sm font-bold text-white shadow-lg shadow-sky-500/30 hover:scale-[1.03] active:scale-[0.97] transition cursor-pointer ml-auto"
               >
-                <Play className="w-4 h-4 fill-black" />
+                <Play className="w-4 h-4 fill-current" />
                 Start 3-Lap Race
               </button>
             </div>
@@ -1247,39 +1263,33 @@ export function CircuitRace3D({
 
       {/* Podium Finish Overlay */}
       {phase === 'finished' && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/80 p-4">
-          <div className="w-full max-w-md bg-[#081512] border-2 border-emerald-400 shadow-[6px_6px_0px_0px_#facc15] p-6">
-            <div className="text-xs font-extrabold uppercase text-amber-300">Checkered Flag</div>
-            <h2 className="mt-1 font-display text-2xl font-bold uppercase text-white">
-              Finished POS {hud.position}/4 {hud.won ? '— Winner!' : ''}
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/55 backdrop-blur-md p-4">
+          <div className="w-full max-w-md rounded-3xl bg-slate-900/85 backdrop-blur-xl border border-white/20 shadow-2xl p-6 text-white">
+            <div className="text-xs font-semibold text-amber-300">Checkered Flag</div>
+            <h2 className="mt-1 text-2xl font-extrabold tracking-tight">
+              Finished P{hud.position}/4 {hud.won ? '— Winner!' : ''}
             </h2>
 
-            <div className="mt-4 grid grid-cols-3 gap-3 border-y-2 border-emerald-400/25 py-4 tabular-nums">
+            <div className="mt-4 grid grid-cols-3 gap-3 border-y border-white/10 py-4 tabular-nums">
               <div>
-                <div className="text-[11px] font-bold uppercase text-slate-400">Final Score</div>
-                <div className="font-display text-xl font-bold text-white">
-                  {hud.score.toLocaleString()}
-                </div>
+                <div className="text-[11px] font-medium text-slate-400">Score</div>
+                <div className="text-xl font-bold text-white">{hud.score.toLocaleString()}</div>
               </div>
               <div>
-                <div className="text-[11px] font-bold uppercase text-slate-400">Race Time</div>
-                <div className="font-display text-xl font-bold text-emerald-400">
-                  {hud.lapTimeSec.toFixed(1)}s
-                </div>
+                <div className="text-[11px] font-medium text-slate-400">Time</div>
+                <div className="text-xl font-bold text-sky-300">{hud.lapTimeSec.toFixed(1)}s</div>
               </div>
               <div>
-                <div className="text-[11px] font-bold uppercase text-slate-400">Coins Earned</div>
-                <div className="font-display text-xl font-bold text-amber-300">
-                  +{hud.earnedCoins}
-                </div>
+                <div className="text-[11px] font-medium text-slate-400">Coins</div>
+                <div className="text-xl font-bold text-amber-300">+{hud.earnedCoins}</div>
               </div>
             </div>
 
-            <div className="mt-5 flex gap-2.5">
+            <div className="mt-5 flex gap-3">
               <button
                 type="button"
                 onClick={() => startTriggerRef.current?.()}
-                className="flex-1 flex items-center justify-center gap-2 bg-emerald-400 hover:bg-emerald-300 border-2 border-black shadow-[3px_3px_0px_0px_#facc15] py-2.5 font-display text-sm font-extrabold uppercase text-black cursor-pointer"
+                className="flex-1 flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-cyan-400 to-blue-600 py-3 text-sm font-bold text-white shadow-lg shadow-sky-500/25 hover:scale-[1.02] transition cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
                 Race Again
@@ -1287,9 +1297,9 @@ export function CircuitRace3D({
               <button
                 type="button"
                 onClick={onExit}
-                className="flex-1 bg-amber-300 text-black border-2 border-black shadow-[3px_3px_0px_0px_#10b981] hover:bg-amber-200 py-2.5 font-display text-sm font-extrabold uppercase cursor-pointer"
+                className="flex-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 py-3 text-sm font-semibold text-white transition cursor-pointer"
               >
-                Showroom
+                Hub
               </button>
             </div>
           </div>

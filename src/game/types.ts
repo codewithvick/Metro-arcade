@@ -72,7 +72,12 @@ export type CarModelId =
   | 'sports-sedan'
   | 'suv'
   | 'race'
-  | 'tank';
+  | 'tank'
+  | 'formula'
+  | 'buggy'
+  | 'rally'
+  | 'keke'
+  | 'keke-turbo';
 
 export interface CarStyle {
   id: string;
@@ -91,6 +96,23 @@ export interface UpgradeLevels {
   sneakers: number;
   multiplier: number;
   car: number;
+}
+
+export interface DailyMissionStats {
+  runs: number;
+  distance: number;
+  takedowns: number;
+  eliminations: number;
+  raceWins: number;
+  casesSolved: number;
+  coinsEarned: number;
+}
+
+export interface DailyMissionState {
+  dateKey: string;
+  stats: DailyMissionStats;
+  claimedIds: string[];
+  bonusClaimed: boolean;
 }
 
 export interface PlayerProgress {
@@ -116,6 +138,10 @@ export interface PlayerProgress {
   settings: GameSettings;
   gameScores: Record<string, number>;
   solvedCases: string[];
+  dailyMissions: DailyMissionState;
+  claimedAchievements: string[];
+  loginStreak: number;
+  lastVisitDate: string;
 }
 
 export interface ActivePowerUpTimer {

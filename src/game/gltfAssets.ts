@@ -3,6 +3,7 @@ import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
 import {GLTFLoader, type GLTF} from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import {buildFireNitroPlume, buildTankCar} from './models';
+import {createCustomVehicle, isCustomProceduralCar} from './customVehicles';
 import type {CarModelId, CarStyle, SkinDefinition} from './types';
 
 export type RunnerModelId = 'robot' | 'soldier' | 'xbot';
@@ -39,7 +40,10 @@ const RUNNER_MODEL_PATHS: Record<RunnerModelId, string> = {
   xbot: '/models/xbot_runner.glb',
 };
 
-const CAR_MODEL_PATHS: Record<Exclude<CarModelId, 'tank'> | TrafficModelId, string> = {
+const CAR_MODEL_PATHS: Record<
+  Exclude<CarModelId, 'tank' | 'formula' | 'buggy' | 'rally' | 'keke' | 'keke-turbo'> | TrafficModelId,
+  string
+> = {
   ferrari: '/models/ferrari.glb',
   future: '/models/car_future.gltf',
   police: '/models/car_police.gltf',
@@ -315,6 +319,21 @@ export async function createGltfCarInstance(carStyle: CarStyle): Promise<GltfCar
       dispose: () => {
         disposables.forEach((d) => d.dispose());
       },
+    };
+  }
+  if (isCustomProceduralCar(modelId)) {
+    const inst = createCustomVehicle(carStyle);
+    const flamesGroup = new THREE.Group();
+    inst.nitroFlames.forEach((f) => {
+      f.parent?.remove(f);
+      flamesGroup.add(f);
+    });
+    inst.root.add(flamesGroup);
+    return {
+      root: inst.root,
+      wheels: inst.wheels,
+      nitroFlames: flamesGroup,
+      dispose: inst.dispose,
     };
   }
   const gltf = await loadCachedGLTF(CAR_MODEL_PATHS[modelId]);

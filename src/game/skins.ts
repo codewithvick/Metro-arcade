@@ -9,6 +9,7 @@ import type {
   WeaponDefinition,
   WeaponId,
 } from './types';
+import {createEmptyDailyState, getLocalDateKey} from './missions';
 
 export const HOVERBOARD_PACK_COST = 40;
 export const MAX_UPGRADE_LEVEL = 5;
@@ -275,6 +276,56 @@ export const CAR_STYLES: CarStyle[] = [
     accentColor: '#2563eb',
     glowColor: '#f97316',
   },
+  {
+    id: 'formula-gp',
+    name: 'Cobalt SF-24 Formula',
+    category: 'Open-Wheel Formula',
+    modelId: 'formula',
+    cost: 0,
+    bodyColor: '#0284c7',
+    accentColor: '#f8fafc',
+    glowColor: '#38bdf8',
+  },
+  {
+    id: 'coastal-buggy',
+    name: 'Sunset Dune Buggy',
+    category: 'Coastal Buggy',
+    modelId: 'buggy',
+    cost: 220,
+    bodyColor: '#f97316',
+    accentColor: '#facc15',
+    glowColor: '#fb923c',
+  },
+  {
+    id: 'rally-coupe',
+    name: 'Apex WRC Rally',
+    category: 'Rally Coupe',
+    modelId: 'rally',
+    cost: 320,
+    bodyColor: '#1d4ed8',
+    accentColor: '#facc15',
+    glowColor: '#38bdf8',
+  },
+  {
+    id: 'keke-classic',
+    name: 'Lagos Classic Keke',
+    category: 'Auto-Rickshaw / Keke',
+    modelId: 'keke',
+    cost: 120,
+    bodyColor: '#facc15',
+    accentColor: '#16a34a',
+    glowColor: '#fde047',
+  },
+  {
+    id: 'keke-turbo',
+    name: 'Nitro Street Keke',
+    category: 'Turbo Keke 3D',
+    modelId: 'keke-turbo',
+    cost: 360,
+    bodyColor: '#0ea5e9',
+    accentColor: '#f43f5e',
+    glowColor: '#38bdf8',
+  },
 ];
 
 export const POWERUP_METADATA: Record<
@@ -401,8 +452,8 @@ export const DEFAULT_PROGRESS: PlayerProgress = {
   selectedSkinId: 'jett-rebel',
   unlockedBoards: ['classic-amber'],
   selectedBoardId: 'classic-amber',
-  unlockedCars: ['crimson-gt'],
-  selectedCarId: 'crimson-gt',
+  unlockedCars: ['crimson-gt', 'formula-gp'],
+  selectedCarId: 'formula-gp',
   selectedWeaponId: 'm4-vanguard',
   weaponUpgrades: {
     'm4-vanguard': 0,
@@ -421,6 +472,10 @@ export const DEFAULT_PROGRESS: PlayerProgress = {
   settings: {...DEFAULT_SETTINGS},
   gameScores: {},
   solvedCases: [],
+  dailyMissions: createEmptyDailyState(),
+  claimedAchievements: [],
+  loginStreak: 1,
+  lastVisitDate: getLocalDateKey(),
 };
 
 export function loadProgress(): PlayerProgress {
@@ -434,6 +489,8 @@ export function loadProgress(): PlayerProgress {
         settings: {...DEFAULT_SETTINGS},
         gameScores: {},
         solvedCases: [],
+        dailyMissions: createEmptyDailyState(),
+        claimedAchievements: [],
       };
     }
     const parsed = JSON.parse(raw) as Partial<PlayerProgress>;
@@ -456,11 +513,40 @@ export function loadProgress(): PlayerProgress {
         ? parsed.selectedWeaponId
         : 'm4-vanguard';
 
+    const validCarIds = new Set(CAR_STYLES.map((c) => c.id));
+    const unlockedCars = Array.isArray(parsed.unlockedCars)
+      ? parsed.unlockedCars.filter((id) => validCarIds.has(id))
+      : [...DEFAULT_PROGRESS.unlockedCars];
+    if (!unlockedCars.includes('formula-gp')) unlockedCars.push('formula-gp');
+    if (!unlockedCars.includes('crimson-gt')) unlockedCars.unshift('crimson-gt');
+
+    const selectedCarId =
+      parsed.selectedCarId && validCarIds.has(parsed.selectedCarId)
+        ? parsed.selectedCarId
+        : 'formula-gp';
+
+    const today = getLocalDateKey();
+    const dailyMissions =
+      parsed.dailyMissions && parsed.dailyMissions.dateKey === today
+        ? {
+            dateKey: today,
+            stats: {
+              ...createEmptyDailyState(today).stats,
+              ...(parsed.dailyMissions.stats || {}),
+            },
+            claimedIds: Array.isArray(parsed.dailyMissions.claimedIds)
+              ? parsed.dailyMissions.claimedIds
+              : [],
+            bonusClaimed: Boolean(parsed.dailyMissions.bonusClaimed),
+          }
+        : createEmptyDailyState(today);
+
     return {
       ...DEFAULT_PROGRESS,
       ...parsed,
       unlockedSkins,
       selectedSkinId,
+      selectedCarId,
       selectedWeaponId,
       weaponUpgrades: {
         ...DEFAULT_PROGRESS.weaponUpgrades,
@@ -470,10 +556,7 @@ export function loadProgress(): PlayerProgress {
         Array.isArray(parsed.unlockedBoards) && parsed.unlockedBoards.length > 0
           ? parsed.unlockedBoards
           : DEFAULT_PROGRESS.unlockedBoards,
-      unlockedCars:
-        Array.isArray(parsed.unlockedCars) && parsed.unlockedCars.length > 0
-          ? parsed.unlockedCars
-          : DEFAULT_PROGRESS.unlockedCars,
+      unlockedCars,
       upgrades: {
         ...DEFAULT_PROGRESS.upgrades,
         ...(parsed.upgrades || {}),
@@ -484,6 +567,12 @@ export function loadProgress(): PlayerProgress {
       },
       gameScores: parsed.gameScores || {},
       solvedCases: Array.isArray(parsed.solvedCases) ? parsed.solvedCases : [],
+      dailyMissions,
+      claimedAchievements: Array.isArray(parsed.claimedAchievements)
+        ? parsed.claimedAchievements
+        : [],
+      loginStreak: typeof parsed.loginStreak === 'number' ? Math.max(1, parsed.loginStreak) : 1,
+      lastVisitDate: typeof parsed.lastVisitDate === 'string' ? parsed.lastVisitDate : today,
     };
   } catch {
     return {
@@ -493,6 +582,8 @@ export function loadProgress(): PlayerProgress {
       settings: {...DEFAULT_SETTINGS},
       gameScores: {},
       solvedCases: [],
+      dailyMissions: createEmptyDailyState(),
+      claimedAchievements: [],
     };
   }
 }

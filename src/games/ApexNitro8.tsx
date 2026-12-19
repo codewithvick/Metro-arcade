@@ -203,34 +203,34 @@ function TopSpeedometerArc({
   return (
     <div className="relative flex flex-col items-center">
       <div className="relative w-36 sm:w-48 [@media(max-height:500px)]:w-32 h-14 sm:h-18 [@media(max-height:500px)]:h-12 flex flex-col items-center justify-end pb-1">
-        <svg viewBox="0 0 180 76" className="absolute inset-0 w-full h-full overflow-visible">
+        <svg viewBox="0 0 180 76" className="absolute inset-0 w-full h-full overflow-visible drop-shadow">
           <path
             d="M 18 64 A 82 82 0 0 1 162 64"
             fill="none"
-            stroke="#060912"
-            strokeWidth="13"
-            strokeLinecap="butt"
+            stroke="rgba(15,23,42,0.55)"
+            strokeWidth="12"
+            strokeLinecap="round"
           />
           <path
             d="M 18 64 A 82 82 0 0 1 162 64"
             fill="none"
-            stroke={boosting ? '#ef4444' : '#f97316'}
-            strokeWidth="9"
-            strokeLinecap="butt"
+            stroke={boosting ? '#fb7185' : '#fb923c'}
+            strokeWidth="8"
+            strokeLinecap="round"
             strokeDasharray={arcLen}
             strokeDashoffset={offset}
           />
         </svg>
-        <div className="relative flex items-baseline gap-1 bg-[#111827] px-2.5 py-0.5 border-2 border-white shadow-[2px_2px_0px_0px_#f97316]">
-          <span className="font-display text-lg sm:text-2xl [@media(max-height:500px)]:text-base font-bold text-white tabular-nums leading-none">
+        <div className="relative flex items-baseline gap-1 rounded-full bg-slate-950/60 backdrop-blur-md border border-white/15 shadow-lg px-3 py-0.5">
+          <span className="text-lg sm:text-2xl [@media(max-height:500px)]:text-base font-bold text-white tabular-nums leading-none tracking-tight">
             {kmh}
           </span>
-          <span className="text-[9px] font-extrabold text-orange-400">KM/H</span>
+          <span className="text-[10px] font-semibold text-amber-300">KM/H</span>
         </div>
       </div>
-      <div className="w-28 sm:w-36 h-2 bg-black border-2 border-white overflow-hidden">
+      <div className="w-28 sm:w-36 h-1.5 rounded-full bg-slate-950/55 border border-white/15 overflow-hidden">
         <div
-          className={`h-full transition-all ${boosting ? 'bg-red-500' : 'bg-orange-400'}`}
+          className={`h-full rounded-full transition-all ${boosting ? 'bg-gradient-to-r from-orange-400 to-rose-500' : 'bg-gradient-to-r from-amber-300 to-orange-500'}`}
           style={{width: `${nitro}%`}}
         />
       </div>
@@ -697,27 +697,35 @@ export function ApexNitro8({
         carDisposables.push(item);
         return item;
       };
+      const isCustom =
+        style.modelId === 'formula' ||
+        style.modelId === 'buggy' ||
+        style.modelId === 'rally' ||
+        style.modelId === 'keke' ||
+        style.modelId === 'keke-turbo';
       playerCar =
         style.modelId === 'tank'
           ? buildTankCar(style, trackCar)
           : buildCyberCar(style, trackCar);
       scene.add(playerCar.root);
 
-      if (style.modelId !== 'tank') {
-        createGltfCarInstance(style)
-          .then((inst) => {
-            if (disposed || gen !== carBuildGen) {
-              inst.dispose();
-              return;
-            }
-            if (playerCar) {
-              scene.remove(playerCar.root);
-            }
-            gltfCar = inst;
-            playerCar = inst;
-            scene.add(inst.root);
-          })
-          .catch(() => {});
+      if (style.modelId !== 'tank' || isCustom) {
+        if (style.modelId !== 'tank') {
+          createGltfCarInstance(style)
+            .then((inst) => {
+              if (disposed || gen !== carBuildGen) {
+                inst.dispose();
+                return;
+              }
+              if (playerCar) {
+                scene.remove(playerCar.root);
+              }
+              gltfCar = inst;
+              playerCar = inst;
+              scene.add(inst.root);
+            })
+            .catch(() => {});
+        }
       }
     };
     buildPlayer();
@@ -1355,28 +1363,28 @@ export function ApexNitro8({
     <div className="relative w-full h-full overflow-hidden bg-[#93c5fd] text-white select-none">
       <div ref={mountRef} className="absolute inset-0 w-full h-full" />
 
-      {/* Top Neo-Brutalist HUD: Left Hub + Twin-Road Radar, Center Speedometer Arc, Right Score & Shields */}
-      <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-2 px-3 py-2 sm:px-5 sm:py-3 [@media(max-height:500px)]:py-1.5">
+      {/* Top Glassmorphic HUD: Left Hub + Twin-Road Radar, Center Speedometer Arc, Right Score & Shields */}
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-2 px-3 py-2.5 sm:px-5 sm:py-3.5 [@media(max-height:500px)]:py-2">
         <div className="flex flex-col items-start gap-2">
           <button
             type="button"
             onClick={onExit}
-            className="pointer-events-auto flex items-center gap-1.5 bg-orange-500 text-black border-2 border-black shadow-[3px_3px_0px_0px_#ef4444] active:translate-x-[2px] active:translate-y-[2px] px-2.5 py-1.5 text-xs font-extrabold uppercase cursor-pointer"
+            className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-slate-950/50 hover:bg-slate-900/75 backdrop-blur-md border border-white/20 shadow-lg px-3.5 py-2 text-xs font-semibold text-white transition cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4 text-black" />
-            <span className="hidden sm:inline">Showroom</span>
+            <ArrowLeft className="w-4 h-4 text-amber-300" />
+            <span className="hidden sm:inline">Hub</span>
             <span className="sm:hidden">Hub</span>
           </button>
 
           {phase === 'playing' && (
-            <div className="w-20 h-24 sm:w-28 sm:h-32 [@media(max-height:500px)]:w-20 [@media(max-height:500px)]:h-20 bg-[#0f172a] border-2 border-white shadow-[3px_3px_0px_0px_#f97316] overflow-hidden">
-              <svg viewBox="0 0 100 100" className="w-full h-full">
+            <div className="w-20 h-24 sm:w-28 sm:h-32 [@media(max-height:500px)]:w-20 [@media(max-height:500px)]:h-20 rounded-2xl bg-slate-950/50 backdrop-blur-md border border-white/15 shadow-lg overflow-hidden p-1">
+              <svg viewBox="0 0 100 100" className="w-full h-full rounded-xl">
                 {/* Twin Parallel Expressways on Minimap */}
-                <rect x="8" y="0" width="38" height="100" fill="#1e293b" />
-                <rect x="54" y="0" width="38" height="100" fill="#1e293b" />
+                <rect x="8" y="0" width="38" height="100" rx="4" fill="rgba(30,41,59,0.85)" />
+                <rect x="54" y="0" width="38" height="100" rx="4" fill="rgba(30,41,59,0.85)" />
                 {/* Open Crossover Bridges */}
-                <rect x="44" y="18" width="12" height="18" fill="#f97316" opacity="0.75" />
-                <rect x="44" y="58" width="12" height="18" fill="#f97316" opacity="0.75" />
+                <rect x="44" y="18" width="12" height="18" fill="#fb923c" opacity="0.65" />
+                <rect x="44" y="58" width="12" height="18" fill="#fb923c" opacity="0.65" />
                 {hud.trafficBlips.map((b, i) => (
                   <rect
                     key={i}
@@ -1384,12 +1392,13 @@ export function ApexNitro8({
                     y={b.nz - 3.5}
                     width="5"
                     height="7"
-                    fill="#ef4444"
+                    rx="1.5"
+                    fill="#fb7185"
                   />
                 ))}
                 <polygon
                   points={`${hud.playerNormX},78 ${hud.playerNormX - 4.5},90 ${hud.playerNormX + 4.5},90`}
-                  fill={hud.boosting ? '#facc15' : '#34d399'}
+                  fill={hud.boosting ? '#fde047' : '#34d399'}
                   stroke="#ffffff"
                   strokeWidth="1"
                 />
@@ -1405,31 +1414,32 @@ export function ApexNitro8({
         )}
 
         <div className="flex flex-col items-end gap-1.5">
-          <div className="flex items-center gap-2 sm:gap-3 bg-[#0f172a] border-2 border-white shadow-[3px_3px_0px_0px_#ef4444] px-2.5 py-1.5 sm:px-3.5 text-xs font-extrabold tabular-nums">
+          <div className="flex items-center gap-2.5 sm:gap-3 rounded-full bg-slate-950/50 backdrop-blur-md border border-white/20 shadow-lg px-3.5 py-2 text-xs font-semibold tabular-nums">
             {phase === 'playing' ? (
               <>
-                <span className="text-orange-400">{hud.score.toLocaleString()} PTS</span>
-                <span className="text-white/30">|</span>
+                <span className="text-amber-300">{hud.score.toLocaleString()} PTS</span>
+                <span className="text-white/20">|</span>
                 <span className="flex items-center gap-1 text-emerald-300">
-                  <Shield className="w-3.5 h-3.5 text-emerald-400" />
+                  <Shield className="w-3.5 h-3.5 text-emerald-300" />
                   {hud.shields}
                 </span>
               </>
             ) : (
               <>
-                <span className="hidden sm:flex items-center gap-1 text-emerald-300">
-                  <Trophy className="w-3.5 h-3.5 text-yellow-400" />
+                <span className="hidden sm:flex items-center gap-1.5 text-emerald-300">
+                  <Trophy className="w-3.5 h-3.5 text-emerald-300" />
                   {bestScore.toLocaleString()}
                 </span>
-                <span className="flex items-center gap-1 text-amber-300">
-                  <Coins className="w-3.5 h-3.5 text-yellow-400" />
+                <span className="hidden sm:inline text-white/20">|</span>
+                <span className="flex items-center gap-1.5 text-amber-200">
+                  <Coins className="w-3.5 h-3.5 text-amber-300" />
                   {coins.toLocaleString()}
                 </span>
               </>
             )}
           </div>
           {phase === 'playing' && (
-            <div className="bg-amber-400 text-black border-2 border-black shadow-[2px_2px_0px_0px_#ef4444] px-2 py-0.5 text-[10px] font-extrabold uppercase tabular-nums">
+            <div className="rounded-full bg-slate-950/50 backdrop-blur-md border border-white/15 px-3 py-1 text-[10px] font-semibold text-amber-200 tabular-nums">
               {hud.roadLabel} · TD {hud.takedowns}
             </div>
           )}
@@ -1438,24 +1448,24 @@ export function ApexNitro8({
 
       {/* Stage Intro Banner */}
       {phase === 'playing' && hud.introBanner && (
-        <div className="pointer-events-none fixed top-24 sm:top-28 [@media(max-height:500px)]:top-16 left-1/2 -translate-x-1/2 z-20 bg-[#0f172a] border-2 border-white shadow-[5px_5px_0px_0px_#f97316] px-5 py-2 text-center">
-          <div className="font-display text-base sm:text-xl font-bold uppercase tracking-wider text-white">
-            {activeLocation.name} TWIN HWY
+        <div className="pointer-events-none fixed top-24 sm:top-28 [@media(max-height:500px)]:top-16 left-1/2 -translate-x-1/2 z-20 rounded-2xl bg-slate-950/60 backdrop-blur-md border border-white/20 shadow-xl px-6 py-2.5 text-center">
+          <div className="text-base sm:text-xl font-bold tracking-tight text-white">
+            {activeLocation.name} Twin Highway
           </div>
-          <div className="text-[10px] sm:text-[11px] font-extrabold uppercase text-orange-400">
+          <div className="text-[11px] font-medium text-amber-300">
             Steer across open crossovers to switch highways
           </div>
         </div>
       )}
 
-      {/* High-Contrast Neo-Brutalist Live Event Callout */}
+      {/* Sleek Live Event Callout */}
       {phase === 'playing' && hud.eventText && !hud.introBanner && (
-        <div className="pointer-events-none fixed top-24 sm:top-28 [@media(max-height:500px)]:top-16 left-1/2 -translate-x-1/2 z-20 bg-yellow-400 text-black border-2 border-black shadow-[4px_4px_0px_0px_#ef4444] px-3.5 py-1 font-display text-xs sm:text-base font-bold uppercase tracking-wider whitespace-nowrap">
+        <div className="pointer-events-none fixed top-24 sm:top-28 [@media(max-height:500px)]:top-16 left-1/2 -translate-x-1/2 z-20 rounded-full bg-gradient-to-r from-amber-400/90 to-orange-500/90 backdrop-blur-md shadow-xl px-4 py-1.5 text-xs sm:text-sm font-bold text-slate-950 whitespace-nowrap">
           {hud.eventText}
         </div>
       )}
 
-      {/* Neo-Brutalist Touch Steering Arrows & Fire Nitro Trigger (Portrait + Mobile Landscape friendly) */}
+      {/* Sleek Touch Steering & Nitro Controls */}
       {phase === 'playing' && (
         <>
           <div className="pointer-events-auto fixed bottom-3 left-3 sm:bottom-6 sm:left-6 z-20 flex items-center gap-2">
@@ -1464,7 +1474,7 @@ export function ApexNitro8({
               onPointerDown={() => (keysRef.current.left = true)}
               onPointerUp={() => (keysRef.current.left = false)}
               onPointerLeave={() => (keysRef.current.left = false)}
-              className="w-14 h-12 sm:h-14 [@media(max-height:500px)]:w-12 [@media(max-height:500px)]:h-11 bg-[#0f172a] hover:bg-slate-800 border-2 border-white shadow-[3px_3px_0px_0px_#f97316] font-display text-lg font-bold text-white active:bg-orange-500 active:text-black cursor-pointer"
+              className="w-14 h-12 sm:h-14 [@media(max-height:500px)]:w-12 [@media(max-height:500px)]:h-11 rounded-full bg-slate-950/55 hover:bg-slate-900/75 active:bg-amber-400/90 active:text-slate-950 backdrop-blur-md border border-white/20 shadow-lg text-lg font-bold text-white transition cursor-pointer"
             >
               ◀
             </button>
@@ -1473,7 +1483,7 @@ export function ApexNitro8({
               onPointerDown={() => (keysRef.current.right = true)}
               onPointerUp={() => (keysRef.current.right = false)}
               onPointerLeave={() => (keysRef.current.right = false)}
-              className="w-14 h-12 sm:h-14 [@media(max-height:500px)]:w-12 [@media(max-height:500px)]:h-11 bg-[#0f172a] hover:bg-slate-800 border-2 border-white shadow-[3px_3px_0px_0px_#f97316] font-display text-lg font-bold text-white active:bg-orange-500 active:text-black cursor-pointer"
+              className="w-14 h-12 sm:h-14 [@media(max-height:500px)]:w-12 [@media(max-height:500px)]:h-11 rounded-full bg-slate-950/55 hover:bg-slate-900/75 active:bg-amber-400/90 active:text-slate-950 backdrop-blur-md border border-white/20 shadow-lg text-lg font-bold text-white transition cursor-pointer"
             >
               ▶
             </button>
@@ -1485,42 +1495,42 @@ export function ApexNitro8({
               onPointerDown={() => (keysRef.current.nitro = true)}
               onPointerUp={() => (keysRef.current.nitro = false)}
               onPointerLeave={() => (keysRef.current.nitro = false)}
-              className={`flex items-center gap-2 px-4 sm:px-5 h-12 sm:h-14 [@media(max-height:500px)]:h-11 border-2 font-display text-xs sm:text-sm font-extrabold uppercase tracking-wider cursor-pointer ${
+              className={`flex items-center gap-2 rounded-full px-5 h-12 sm:h-14 [@media(max-height:500px)]:h-11 text-xs sm:text-sm font-bold tracking-wide transition cursor-pointer shadow-xl ${
                 hud.boosting
-                  ? 'bg-red-500 text-white border-white shadow-[4px_4px_0px_0px_#facc15]'
-                  : 'bg-orange-500 hover:bg-orange-400 text-black border-black shadow-[4px_4px_0px_0px_#ef4444]'
+                  ? 'bg-gradient-to-r from-orange-500 to-rose-500 text-white shadow-rose-500/40 scale-105'
+                  : 'bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-white shadow-orange-500/30 hover:scale-[1.03]'
               }`}
             >
-              <Flame className="w-4 h-4" />
-              FIRE NITRO ({hud.nitro}%)
+              <Flame className="w-4 h-4 fill-current" />
+              <span className="tabular-nums">Nitro {hud.nitro}%</span>
             </button>
           </div>
         </>
       )}
 
-      {/* Pre-Race Garage & Twin-Highway Biome Selector (Responsive for Mobile Portrait & Landscape!) */}
+      {/* Pre-Race Garage & Twin-Highway Biome Selector */}
       {phase === 'menu' && (
-        <div className="pointer-events-auto fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-20 w-[94vw] max-w-4xl max-h-[62vh] [@media(max-height:500px)]:max-h-[76vh] flex flex-col bg-[#0f172a] border-2 border-white shadow-[6px_6px_0px_0px_#f97316] p-3.5 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b-2 border-white/25 shrink-0">
+        <div className="pointer-events-auto fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-20 w-[94vw] max-w-4xl max-h-[64vh] [@media(max-height:500px)]:max-h-[78vh] flex flex-col rounded-3xl bg-slate-950/65 backdrop-blur-xl border border-white/15 shadow-2xl p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-white/10 shrink-0">
             <div>
-              <h2 className="font-display text-lg sm:text-xl font-bold uppercase text-white">
-                Apex Nitro 8 · Twin Expressway
+              <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white">
+                Apex Nitro 8
               </h2>
-              <p className="text-[10px] sm:text-xs text-orange-300 hidden sm:block [@media(max-height:500px)]:hidden">
+              <p className="text-[11px] sm:text-xs text-slate-300 hidden sm:block [@media(max-height:500px)]:hidden">
                 Steer A/D across open crossovers to switch highways · Space/W Fire Nitro
               </p>
             </div>
             <button
               type="button"
               onClick={() => startTriggerRef.current?.()}
-              className="flex items-center gap-2 bg-orange-500 hover:bg-orange-400 border-2 border-black shadow-[4px_4px_0px_0px_#ef4444] active:translate-x-[2px] active:translate-y-[2px] px-5 py-2 font-display text-xs sm:text-sm font-extrabold uppercase text-black cursor-pointer"
+              className="flex items-center gap-2 rounded-full bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 shadow-lg shadow-orange-500/30 px-6 py-2.5 text-xs sm:text-sm font-bold text-white hover:scale-[1.03] active:scale-[0.97] transition cursor-pointer"
             >
-              <Play className="w-4 h-4 fill-black" />
-              RACE NOW
+              <Play className="w-4 h-4 fill-white" />
+              <span>Race Now</span>
             </button>
           </div>
 
-          <div className="mt-2.5 grid grid-cols-3 gap-2 shrink-0">
+          <div className="mt-3 grid grid-cols-3 gap-2 shrink-0">
             {TRACK_LOCATIONS.map((locItem) => {
               const selected = locationId === locItem.id;
               return (
@@ -1528,24 +1538,20 @@ export function ApexNitro8({
                   key={locItem.id}
                   type="button"
                   onClick={() => setLocationId(locItem.id)}
-                  className={`flex items-center gap-2 px-2.5 py-1.5 text-left border-2 transition-colors cursor-pointer ${
+                  className={`flex items-center justify-center sm:justify-start gap-1.5 rounded-2xl px-3 py-2 text-left border transition cursor-pointer ${
                     selected
-                      ? 'bg-amber-400 text-black border-black shadow-[3px_3px_0px_0px_#ef4444]'
-                      : 'bg-[#1e293b] border-white/50 text-white hover:border-orange-400'
+                      ? 'bg-amber-400/25 text-white border-amber-300/60 shadow-sm'
+                      : 'bg-white/[0.06] border-white/10 text-slate-200 hover:bg-white/[0.12]'
                   }`}
                 >
-                  <MapPin className={`w-3.5 h-3.5 shrink-0 ${selected ? 'text-red-600' : 'text-orange-400'}`} />
-                  <div className="min-w-0">
-                    <div className="font-display text-xs font-bold uppercase truncate">
-                      {locItem.name}
-                    </div>
-                  </div>
+                  <MapPin className={`w-3.5 h-3.5 shrink-0 ${selected ? 'text-amber-300' : 'text-slate-400'}`} />
+                  <span className="text-xs font-semibold truncate">{locItem.name}</span>
                 </button>
               );
             })}
           </div>
 
-          <div className="mt-2.5 grid grid-cols-2 sm:grid-cols-3 gap-2.5 overflow-y-auto pr-0.5">
+          <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2.5 overflow-y-auto pr-0.5">
             {CAR_STYLES.map((car) => {
               const owned = unlockedCars.includes(car.id);
               const active = selectedCarId === car.id;
@@ -1554,42 +1560,38 @@ export function ApexNitro8({
                   key={car.id}
                   type="button"
                   onClick={() => onSelectOrBuyCar(car.id)}
-                  className={`p-2.5 text-left border-2 transition-colors cursor-pointer ${
+                  className={`rounded-2xl p-3 text-left border transition cursor-pointer ${
                     active
-                      ? 'bg-white text-black border-black shadow-[4px_4px_0px_0px_#f97316]'
-                      : 'bg-[#1e293b] text-white border-white/60 hover:border-orange-400'
+                      ? 'bg-white/[0.16] text-white border-amber-300/60 shadow-lg shadow-orange-500/10'
+                      : 'bg-white/[0.06] text-white border-white/10 hover:bg-white/[0.11]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1">
                       <span
-                        className="w-4 h-3 border border-black"
+                        className="w-3 h-3 rounded-full border border-white/30"
                         style={{backgroundColor: car.bodyColor}}
                       />
                       <span
-                        className="w-4 h-3 border border-black"
+                        className="w-3 h-3 rounded-full border border-white/30"
                         style={{backgroundColor: car.accentColor}}
                       />
                     </div>
-                    <span
-                      className={`text-[10px] font-extrabold uppercase ${
-                        active ? 'text-red-600' : 'text-orange-300'
-                      }`}
-                    >
+                    <span className="text-[10px] font-medium text-amber-300 truncate">
                       {car.category}
                     </span>
                   </div>
-                  <div className="mt-1 font-display text-xs sm:text-sm font-bold uppercase leading-tight">
+                  <div className="mt-1.5 text-xs sm:text-sm font-bold leading-tight text-white">
                     {car.name}
                   </div>
-                  <div className="mt-1 text-[10px] font-extrabold uppercase tabular-nums">
+                  <div className="mt-1 text-[11px] font-medium tabular-nums">
                     {active ? (
-                      <span className="text-emerald-700">Selected</span>
+                      <span className="text-emerald-300">Selected</span>
                     ) : owned ? (
                       <span className="text-slate-300">Owned</span>
                     ) : (
-                      <span className={coins >= car.cost ? 'text-amber-400' : 'text-slate-500'}>
-                        {car.cost} Coins
+                      <span className={coins >= car.cost ? 'text-amber-300' : 'text-slate-500'}>
+                        {car.cost.toLocaleString()} Coins
                       </span>
                     )}
                   </div>
@@ -1600,27 +1602,27 @@ export function ApexNitro8({
         </div>
       )}
 
-      {/* Neo-Brutalist Game Over Modal */}
+      {/* Sleek Finish Modal */}
       {phase === 'gameover' && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/80 p-4">
-          <div className="w-full max-w-md bg-[#0f172a] border-2 border-white shadow-[6px_6px_0px_0px_#ef4444] p-6">
-            <h2 className="font-display text-2xl font-bold uppercase text-white">Race Finished</h2>
-            <div className="mt-4 grid grid-cols-3 gap-3 border-y-2 border-white/20 py-4">
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/65 backdrop-blur-md p-4">
+          <div className="w-full max-w-md rounded-3xl bg-slate-900/85 backdrop-blur-xl border border-white/15 shadow-2xl p-6">
+            <h2 className="text-2xl font-bold tracking-tight text-white">Race Finished</h2>
+            <div className="mt-4 grid grid-cols-3 gap-3 rounded-2xl bg-white/[0.06] border border-white/10 p-4">
               <div>
-                <div className="text-[11px] font-bold uppercase text-slate-400">Score</div>
-                <div className="font-display text-xl font-bold text-white tabular-nums">
+                <div className="text-[11px] font-medium text-slate-400">Score</div>
+                <div className="text-xl font-bold text-white tabular-nums">
                   {hud.score.toLocaleString()}
                 </div>
               </div>
               <div>
-                <div className="text-[11px] font-bold uppercase text-slate-400">Takedowns</div>
-                <div className="font-display text-xl font-bold text-orange-400 tabular-nums">
+                <div className="text-[11px] font-medium text-slate-400">Takedowns</div>
+                <div className="text-xl font-bold text-orange-300 tabular-nums">
                   {hud.takedowns}
                 </div>
               </div>
               <div>
-                <div className="text-[11px] font-bold uppercase text-slate-400">Coins</div>
-                <div className="font-display text-xl font-bold text-yellow-400 tabular-nums">
+                <div className="text-[11px] font-medium text-slate-400">Coins</div>
+                <div className="text-xl font-bold text-amber-300 tabular-nums">
                   +{hud.runCoins}
                 </div>
               </div>
@@ -1629,7 +1631,7 @@ export function ApexNitro8({
               <button
                 type="button"
                 onClick={() => startTriggerRef.current?.()}
-                className="flex-1 flex items-center justify-center gap-2 bg-orange-500 hover:bg-orange-400 border-2 border-black shadow-[3px_3px_0px_0px_#ef4444] py-2.5 font-display text-sm font-extrabold uppercase text-black cursor-pointer"
+                className="flex-1 flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 shadow-lg shadow-orange-500/25 py-3 text-sm font-bold text-white hover:scale-[1.02] transition cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
                 Race Again
@@ -1637,7 +1639,7 @@ export function ApexNitro8({
               <button
                 type="button"
                 onClick={() => setPhase('menu')}
-                className="flex-1 bg-amber-400 text-black border-2 border-black shadow-[3px_3px_0px_0px_#f97316] hover:bg-amber-300 py-2.5 text-sm font-extrabold uppercase cursor-pointer"
+                className="flex-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 py-3 text-sm font-semibold text-white transition cursor-pointer"
               >
                 Garage
               </button>
