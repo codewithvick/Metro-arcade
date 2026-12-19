@@ -22,6 +22,8 @@ import {
   DEFAULT_SETTINGS,
   HOVERBOARD_PACK_COST,
   HOVERBOARD_STYLES,
+  KEY_PACK_AMOUNT,
+  KEY_PACK_COST,
   MAX_UPGRADE_LEVEL,
   getUpgradeCost,
   loadProgress,
@@ -222,6 +224,18 @@ export default function App() {
     });
   }, []);
 
+  const handleBuyKeyPack = useCallback(() => {
+    setProgress((prev) => {
+      if (prev.coins < KEY_PACK_COST) return prev;
+      soundFX.playUnlock();
+      return {
+        ...prev,
+        coins: prev.coins - KEY_PACK_COST,
+        keys: (prev.keys ?? 0) + KEY_PACK_AMOUNT,
+      };
+    });
+  }, []);
+
   const handleUpgradePowerUp = useCallback((type: PowerUpType) => {
     setProgress((prev) => {
       const level = prev.upgrades[type] || 0;
@@ -327,6 +341,7 @@ export default function App() {
           onSelectOrBuyCar={handleSelectOrBuyCar}
           onSelectOrBuyBoard={handleSelectOrBuyBoard}
           onBuyHoverboardPack={handleBuyHoverboardPack}
+          onBuyKeyPack={handleBuyKeyPack}
           onUpgradePowerUp={handleUpgradePowerUp}
           onSelectWeapon={handleSelectWeapon}
           onUpgradeWeapon={handleUpgradeWeapon}

@@ -41,7 +41,7 @@ const RUNNER_MODEL_PATHS: Record<RunnerModelId, string> = {
 };
 
 const CAR_MODEL_PATHS: Record<
-  Exclude<CarModelId, 'tank' | 'formula' | 'buggy' | 'rally' | 'keke' | 'keke-turbo'> | TrafficModelId,
+  Exclude<CarModelId, 'lambo' | 'tank' | 'formula' | 'buggy' | 'rally' | 'keke' | 'keke-turbo'> | TrafficModelId,
   string
 > = {
   ferrari: '/models/ferrari.glb',
@@ -54,6 +54,119 @@ const CAR_MODEL_PATHS: Record<
   taxi: '/models/car_taxi.gltf',
   truck: '/models/car_truck.gltf',
 };
+
+const BUNDLED_EXISTING_MODELS = new Set<string>([
+  ...Object.values(RUNNER_MODEL_PATHS),
+  ...Object.values(CAR_MODEL_PATHS),
+]);
+
+const CUSTOM_MODEL_ALIASES: Record<CarModelId | TrafficModelId, string[]> = {
+  lambo: ['/models/lambo.glb'],
+  formula: ['/models/formula.glb'],
+  ferrari: ['/models/supercar.glb', '/models/ferrari.glb'],
+  buggy: ['/models/buggy.glb'],
+  rally: ['/models/rally.glb'],
+  keke: ['/models/keke.glb'],
+  'keke-turbo': ['/models/keke-turbo.glb', '/models/keke.glb'],
+  tank: ['/models/tank.glb'],
+  future: ['/models/car_future.gltf'],
+  police: ['/models/car_police.gltf'],
+  'sports-sedan': ['/models/car_sports_sedan.gltf'],
+  suv: ['/models/car_suv.gltf'],
+  race: ['/models/car_race.gltf'],
+  sedan: ['/models/car_sedan.gltf'],
+  taxi: ['/models/car_taxi.gltf'],
+  truck: ['/models/car_truck.gltf'],
+};
+
+const modelProbeCache = new Map<string, Promise<boolean>>();
+
+/**
+ * Verifies an optional `/models/*.glb` asset is a real GLB/GLTF file
+ * (and not Vite's SPA fallback `index.html`) before passing it to `GLTFLoader`.
+ */
+function hasRealModelAsset(url: string): Promise<boolean> {
+  if (BUNDLED_EXISTING_MODELS.has(url)) {
+    return Promise.resolve(true);
+  }
+  const cached = modelProbeCache.get(url);
+  if (cached) return cached;
+
+  const probe = (async () => {
+    try {
+      const res = await fetch(url, {method: 'GET', cache: 'force-cache'});
+      if (!res.ok) return false;
+      const contentType = (res.headers.get('content-type') || '').toLowerCase();
+      if (contentType.includes('text/html')) return false;
+      const buf = await res.arrayBuffer();
+      if (buf.byteLength < 12) return false;
+      const bytes = new Uint8Array(buf, 0, 4);
+      // Binary GLB magic header "glTF" (0x67 0x6c 0x54 0x46)
+      if (url.toLowerCase().endsWith('.glb')) {
+        return bytes[0] === 0x67 && bytes[1] === 0x6c && bytes[2] === 0x54 && bytes[3] === 0x46;
+      }
+      const firstChar = String.fromCharCode(bytes[0]).trim();
+      return firstChar === '{';
+    } catch {
+      return false;
+    }
+  })();
+
+  modelProbeCache.set(url, probe);
+  return probe;
+}
+
+function getCarGltfCandidates(carStyle: CarStyle): string[] {
+  const modelId: CarModelId = carStyle.modelId || 'ferrari';
+  const raw = [`/models/${carStyle.id}.glb`, ...(CUSTOM_MODEL_ALIASES[modelId] || [])];
+  return Array.from(new Set(raw));
+}
+
+export interface NormalizeGltfOptions {
+  targetWidth?: number;
+  targetMaxLength?: number;
+  groundY?: number;
+}
+
+/**
+ * Auto-centers X/Z, auto-scales proportionally to fit realistic automotive bounds,
+ * and seats `box.min.y` flush on `groundY` (default `0`) so wheels touch the asphalt.
+ */
+export function normalizeAndGroundGltf(
+  object: THREE.Object3D,
+  options: NormalizeGltfOptions = {},
+): {scaleFactor: number; size: THREE.Vector3} {
+  const targetWidth = options.targetWidth ?? 2.02;
+  const targetMaxLength = options.targetMaxLength ?? 4.95;
+  const groundY = options.groundY ?? 0;
+
+  object.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(object);
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+
+  let scaleFactor = 1;
+  if (size.x > 0.01 && size.z > 0.01) {
+    const widthScale = targetWidth / size.x;
+    const lengthScale = targetMaxLength / size.z;
+    scaleFactor = Math.min(widthScale, lengthScale);
+  } else if (size.x > 0.01) {
+    scaleFactor = targetWidth / size.x;
+  }
+
+  object.scale.multiplyScalar(scaleFactor);
+  object.position.set(
+    -center.x * scaleFactor,
+    groundY - box.min.y * scaleFactor,
+    -center.z * scaleFactor,
+  );
+  object.updateMatrixWorld(true);
+
+  const groundedSize = size.clone().multiplyScalar(scaleFactor);
+  return {scaleFactor, size: groundedSize};
+}
 
 let sharedLoader: GLTFLoader | null = null;
 const gltfCache = new Map<string, Promise<GLTF>>();
@@ -138,10 +251,11 @@ function buildVehicleFromGltf(
     ? track(
         new THREE.MeshPhysicalMaterial({
           color: bodyColorHex,
-          metalness: 0.78,
-          roughness: 0.18,
+          metalness: 0.82,
+          roughness: 0.16,
           clearcoat: 1.0,
-          clearcoatRoughness: 0.08,
+          clearcoatRoughness: 0.06,
+          envMapIntensity: 1.25,
         }),
       )
     : null;
@@ -150,20 +264,23 @@ function buildVehicleFromGltf(
     ? track(
         new THREE.MeshStandardMaterial({
           color: accentColorHex,
-          metalness: 0.85,
-          roughness: 0.22,
+          metalness: 0.88,
+          roughness: 0.2,
+          envMapIntensity: 1.2,
         }),
       )
     : null;
 
   const glassMat = track(
     new THREE.MeshPhysicalMaterial({
-      color: 0x090f1c,
-      metalness: 0.2,
-      roughness: 0.06,
+      color: 0x070d18,
+      metalness: 0.28,
+      roughness: 0.05,
       clearcoat: 1.0,
+      clearcoatRoughness: 0.04,
+      envMapIntensity: 1.4,
       transparent: true,
-      opacity: 0.76,
+      opacity: 0.78,
     }),
   );
 
@@ -226,8 +343,26 @@ function buildVehicleFromGltf(
 
       const next = m.clone();
       if (next instanceof THREE.MeshStandardMaterial) {
-        next.roughness = Math.min(next.roughness, 0.48);
-        next.metalness = Math.max(next.metalness, 0.25);
+        if (modelId === 'lambo' && !m.name.toLowerCase().includes('tire') && !m.name.toLowerCase().includes('rubber')) {
+          const phys = new THREE.MeshPhysicalMaterial({
+            color: next.color,
+            map: next.map,
+            normalMap: next.normalMap,
+            roughnessMap: next.roughnessMap,
+            metalnessMap: next.metalnessMap,
+            metalness: Math.max(next.metalness, 0.55),
+            roughness: Math.min(next.roughness, 0.2),
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.08,
+            envMapIntensity: 1.35,
+          });
+          next.dispose();
+          disposables.push(phys);
+          return phys;
+        }
+        next.roughness = Math.min(next.roughness, 0.42);
+        next.metalness = Math.max(next.metalness, 0.28);
+        next.envMapIntensity = 1.25;
       }
       disposables.push(next);
       return next;
@@ -240,25 +375,27 @@ function buildVehicleFromGltf(
       const w = carScene.getObjectByName(wName);
       if (w) wheels.push(w);
     }
-  } else {
+  } else if (
+    modelId === 'future' ||
+    modelId === 'police' ||
+    modelId === 'sports-sedan' ||
+    modelId === 'suv' ||
+    modelId === 'race' ||
+    modelId === 'sedan' ||
+    modelId === 'taxi' ||
+    modelId === 'truck'
+  ) {
     // Kenney / market-assets vehicles face +Z; rotate 180 deg so nose faces -Z
     carScene.rotation.y = Math.PI;
   }
 
-  carScene.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(carScene);
-  const size = new THREE.Vector3();
-  const center = new THREE.Vector3();
-  box.getSize(size);
-  box.getCenter(center);
-
-  const scaleFactor = size.x > 0.01 ? targetWidth / size.x : 1;
-  carScene.scale.multiplyScalar(scaleFactor);
-  carScene.position.set(
-    -center.x * scaleFactor,
-    -box.min.y * scaleFactor,
-    -center.z * scaleFactor,
-  );
+  const maxLength =
+    modelId === 'truck' ? 5.9 : modelId === 'tank' ? 5.8 : modelId === 'keke' || modelId === 'keke-turbo' ? 3.8 : 4.95;
+  const {size: scaledSize} = normalizeAndGroundGltf(carScene, {
+    targetWidth,
+    targetMaxLength: maxLength,
+    groundY: 0,
+  });
 
   const root = new THREE.Group();
   root.add(carScene);
@@ -266,8 +403,8 @@ function buildVehicleFromGltf(
   const nitroFlames = withNitro
     ? buildFireNitroPlume(
         [
-          [-0.42, 0.36, (size.z * scaleFactor) / 2 + 0.04],
-          [0.42, 0.36, (size.z * scaleFactor) / 2 + 0.04],
+          [-0.42, 0.36, scaledSize.z / 2 + 0.04],
+          [0.42, 0.36, scaledSize.z / 2 + 0.04],
         ],
         1.25,
         track,
@@ -279,12 +416,12 @@ function buildVehicleFromGltf(
     root.add(nitroFlames);
 
     const underglow = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(targetWidth * 0.85, size.z * scaleFactor * 0.85)),
+      track(new THREE.PlaneGeometry(scaledSize.x * 0.85, scaledSize.z * 0.85)),
       track(
         new THREE.MeshBasicMaterial({
           color: glowHex,
           transparent: true,
-          opacity: 0.24,
+          opacity: 0.22,
           depthWrite: false,
         }),
       ),
@@ -304,7 +441,7 @@ function buildVehicleFromGltf(
   };
 }
 
-export async function createGltfCarInstance(carStyle: CarStyle): Promise<GltfCarInstance> {
+function buildProceduralCarFallback(carStyle: CarStyle): GltfCarInstance {
   const modelId: CarModelId = carStyle.modelId || 'ferrari';
   if (modelId === 'tank') {
     const disposables: Array<{dispose: () => void}> = [];
@@ -321,21 +458,53 @@ export async function createGltfCarInstance(carStyle: CarStyle): Promise<GltfCar
       },
     };
   }
-  if (isCustomProceduralCar(modelId)) {
-    const inst = createCustomVehicle(carStyle);
-    const flamesGroup = new THREE.Group();
-    inst.nitroFlames.forEach((f) => {
-      f.parent?.remove(f);
-      flamesGroup.add(f);
-    });
-    inst.root.add(flamesGroup);
-    return {
-      root: inst.root,
-      wheels: inst.wheels,
-      nitroFlames: flamesGroup,
-      dispose: inst.dispose,
-    };
+  const inst = createCustomVehicle(carStyle);
+  const flamesGroup = new THREE.Group();
+  inst.nitroFlames.forEach((f) => {
+    f.parent?.remove(f);
+    flamesGroup.add(f);
+  });
+  inst.root.add(flamesGroup);
+  return {
+    root: inst.root,
+    wheels: inst.wheels,
+    nitroFlames: flamesGroup,
+    dispose: inst.dispose,
+  };
+}
+
+/**
+ * Loads a vehicle from `/models/{carId}.glb` (or modelId alias) via `GLTFLoader`,
+ * auto-centering & grounding its wheels flush on `y = 0`.
+ * Falls back cleanly to the procedural 3D model ONLY if no real `.glb`/`.gltf` exists or fails to load.
+ */
+export async function createGltfCarInstance(carStyle: CarStyle): Promise<GltfCarInstance> {
+  const modelId: CarModelId = carStyle.modelId || 'ferrari';
+  const candidates = getCarGltfCandidates(carStyle);
+
+  for (const url of candidates) {
+    const exists = await hasRealModelAsset(url);
+    if (!exists) continue;
+    try {
+      const gltf = await loadCachedGLTF(url);
+      const isCustomDropIn = !BUNDLED_EXISTING_MODELS.has(url);
+      return buildVehicleFromGltf(
+        gltf,
+        modelId,
+        isCustomDropIn ? null : carStyle.bodyColor,
+        isCustomDropIn ? null : carStyle.accentColor,
+        carStyle.glowColor,
+        true,
+      );
+    } catch {
+      // Try next candidate or fall back to procedural model
+    }
   }
+
+  if (modelId === 'tank' || isCustomProceduralCar(modelId)) {
+    return buildProceduralCarFallback(carStyle);
+  }
+
   const gltf = await loadCachedGLTF(CAR_MODEL_PATHS[modelId]);
   return buildVehicleFromGltf(
     gltf,

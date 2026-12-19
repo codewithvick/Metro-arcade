@@ -66,6 +66,7 @@ export interface BoardStyle {
 }
 
 export type CarModelId =
+  | 'lambo'
   | 'ferrari'
   | 'future'
   | 'police'
@@ -133,6 +134,7 @@ export interface PlayerProgress {
   selectedWeaponId: WeaponId;
   weaponUpgrades: Record<WeaponId, number>;
   hoverboards: number;
+  keys: number;
   soundEnabled: boolean;
   upgrades: UpgradeLevels;
   settings: GameSettings;
@@ -162,6 +164,9 @@ export interface LiveGameHUDState {
   hoverboardDuration: number;
   isCarMode: boolean;
   carTakedowns: number;
+  revivesUsed: number;
+  invulnRemaining: number;
+  speedKmh: number;
   webglError: string | null;
   isNewRecord: boolean;
 }

@@ -1,10 +1,12 @@
 import {
   ArrowDown,
   ArrowLeft,
+  ArrowRight,
   ArrowUp,
   BookOpen,
   Car,
   Coins,
+  KeyRound,
   Magnet,
   Pause,
   Play,
@@ -22,7 +24,14 @@ import {
 } from 'lucide-react';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {MetroRunnerEngine} from '../game/MetroRunnerEngine';
-import {CAR_STYLES, CHARACTER_SKINS, POWERUP_METADATA} from '../game/skins';
+import {
+  CAR_STYLES,
+  CHARACTER_SKINS,
+  KEY_PACK_AMOUNT,
+  KEY_PACK_COST,
+  POWERUP_METADATA,
+  REVIVE_COIN_COST,
+} from '../game/skins';
 import {soundFX} from '../game/sound';
 import type {LiveGameHUDState, PlayerProgress, PowerUpType} from '../game/types';
 import {CountdownOverlay, PauseModal, useGameCountdown} from './GameOverlayControls';
@@ -39,6 +48,9 @@ const INITIAL_HUD: LiveGameHUDState = {
   hoverboardDuration: 15,
   isCarMode: false,
   carTakedowns: 0,
+  revivesUsed: 0,
+  invulnRemaining: 0,
+  speedKmh: 26,
   webglError: null,
   isNewRecord: false,
 };
@@ -76,6 +88,12 @@ export function MetroSprintView({
 
   const touchStartRef = useRef<{x: number; y: number; time: number; handled: boolean} | null>(null);
   const lastTapTimeRef = useRef<number>(0);
+  const committedRunRef = useRef({
+    distance: 0,
+    coins: 0,
+    takedowns: 0,
+    countedRun: false,
+  });
   const {countdownStep, isCountingDown, startCountdown, cancelCountdown} = useGameCountdown();
   const isCountingDownRef = useRef(false);
   isCountingDownRef.current = isCountingDown;
@@ -100,14 +118,25 @@ export function MetroSprintView({
       onHUDUpdate: (nextHud) => setHud(nextHud),
       onRunEnded: (summary) => {
         setLastRunSummary(summary);
+        const committed = committedRunRef.current;
+        const deltaDist = Math.max(0, summary.distance - committed.distance);
+        const deltaCoins = Math.max(0, summary.coins - committed.coins);
+        const deltaTakedowns = Math.max(0, (summary.takedowns || 0) - committed.takedowns);
+        const deltaRuns = committed.countedRun ? 0 : 1;
+        committedRunRef.current = {
+          distance: Math.max(committed.distance, summary.distance),
+          coins: Math.max(committed.coins, summary.coins),
+          takedowns: Math.max(committed.takedowns, summary.takedowns || 0),
+          countedRun: true,
+        };
         onUpdateProgress((prev) => ({
           ...prev,
           highScore: Math.max(prev.highScore, summary.score),
           bestDistance: Math.max(prev.bestDistance, summary.distance),
-          totalDistance: prev.totalDistance + summary.distance,
-          totalRuns: prev.totalRuns + 1,
-          totalTakedowns: prev.totalTakedowns + (summary.takedowns || 0),
-          coins: prev.coins + summary.coins,
+          totalDistance: prev.totalDistance + deltaDist,
+          totalRuns: prev.totalRuns + deltaRuns,
+          totalTakedowns: prev.totalTakedowns + deltaTakedowns,
+          coins: prev.coins + deltaCoins,
         }));
       },
       onConsumeHoverboard: () => {
@@ -236,6 +265,7 @@ export function MetroSprintView({
 
   const handleStartRun = useCallback(() => {
     setLastRunSummary(null);
+    committedRunRef.current = {distance: 0, coins: 0, takedowns: 0, countedRun: false};
     soundFX.playLaneSwitch();
     startCountdown(
       () => {
@@ -249,6 +279,38 @@ export function MetroSprintView({
       },
     );
   }, [startCountdown]);
+
+  const reviveKeyCost = Math.min(4, Math.pow(2, hud.revivesUsed));
+
+  const handleReviveWithKey = useCallback(() => {
+    if (progressRef.current.keys < reviveKeyCost) return;
+    onUpdateProgress((prev) => ({
+      ...prev,
+      keys: Math.max(0, prev.keys - reviveKeyCost),
+    }));
+    setLastRunSummary(null);
+    engineRef.current?.reviveRun();
+  }, [onUpdateProgress, reviveKeyCost]);
+
+  const handleReviveWithCoins = useCallback(() => {
+    if (progressRef.current.coins < REVIVE_COIN_COST) return;
+    onUpdateProgress((prev) => ({
+      ...prev,
+      coins: Math.max(0, prev.coins - REVIVE_COIN_COST),
+    }));
+    setLastRunSummary(null);
+    engineRef.current?.reviveRun();
+  }, [onUpdateProgress]);
+
+  const handleBuyKeyPack = useCallback(() => {
+    if (progressRef.current.coins < KEY_PACK_COST) return;
+    soundFX.playUnlock();
+    onUpdateProgress((prev) => ({
+      ...prev,
+      coins: Math.max(0, prev.coins - KEY_PACK_COST),
+      keys: (prev.keys ?? 0) + KEY_PACK_AMOUNT,
+    }));
+  }, [onUpdateProgress]);
 
   const handleExit = useCallback(() => {
     cancelCountdown();
@@ -323,6 +385,11 @@ export function MetroSprintView({
                 <span className="flex items-center gap-1.5 text-amber-200">
                   <Coins className="w-3.5 h-3.5 text-amber-300" />
                   {progress.coins.toLocaleString()}
+                </span>
+                <span aria-hidden="true" className="text-white/20">|</span>
+                <span className="flex items-center gap-1 text-[#FACC15]">
+                  <KeyRound className="w-3.5 h-3.5" />
+                  {progress.keys ?? 0}
                 </span>
               </div>
 
@@ -445,8 +512,12 @@ export function MetroSprintView({
                     <Coins className="w-3 h-3 text-amber-300" />
                     {hud.runCoins}
                   </span>
-                  {hud.isCarMode && (
-                    <span className="text-rose-300">· Smash {hud.carTakedowns}</span>
+                  <span className="flex items-center gap-1 text-[#FACC15]">
+                    <KeyRound className="w-3 h-3" />
+                    {progress.keys ?? 0}
+                  </span>
+                  {hud.invulnRemaining > 0 && !hud.isCarMode && (
+                    <span className="text-emerald-300">· Shield {hud.invulnRemaining.toFixed(1)}s</span>
                   )}
                   {hud.isNewRecord && <span className="text-emerald-300">· New Best</span>}
                 </div>
@@ -516,37 +587,110 @@ export function MetroSprintView({
             })}
           </div>
 
-          {/* Right Bottom Controls: Jump / Roll / Hoverboard */}
+          {/* Sleek Getaway Car Driving HUD Strip when Car Mode is Active */}
+          {hud.isCarMode && (() => {
+            const carTimer = hud.activePowerUps.find((p) => p.type === 'car');
+            const carPct = carTimer ? Math.min(100, (carTimer.remaining / carTimer.duration) * 100) : 0;
+            return (
+              <div className="pointer-events-none fixed inset-x-0 bottom-4 sm:bottom-5 z-20 flex flex-col items-center gap-2 px-3">
+                <div className="w-full max-w-sm bg-[rgba(15,17,21,0.82)] backdrop-blur-md border border-white/15 px-4 py-2.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Car className="w-4 h-4 text-[#FACC15] shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#FACC15] leading-none">
+                          GETAWAY RUN
+                        </div>
+                        <div className="text-xs font-semibold text-white truncate mt-0.5">
+                          {activeCar.name}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3 tabular-nums shrink-0">
+                      <div className="text-right">
+                        <div className="text-lg font-extrabold text-white leading-none">
+                          {hud.speedKmh}
+                        </div>
+                        <div className="text-[9px] font-bold uppercase tracking-wider text-[#A1A1AA]">
+                          KM/H
+                        </div>
+                      </div>
+                      <div className="h-6 w-px bg-white/15" />
+                      <div className="text-right">
+                        <div className="text-lg font-extrabold text-[#FACC15] leading-none">
+                          {hud.carTakedowns}
+                        </div>
+                        <div className="text-[9px] font-bold uppercase tracking-wider text-[#A1A1AA]">
+                          SMASH
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="mt-2 h-1.5 w-full bg-white/15 overflow-hidden">
+                    <div
+                      className="h-full bg-[#FACC15] transition-all duration-75"
+                      style={{width: `${carPct}%`}}
+                    />
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Right Bottom Controls: Steer (in Car Mode) / Jump / Roll / Hoverboard */}
           <div className="pointer-events-auto fixed bottom-3 sm:bottom-4 [@media(max-height:500px)]:bottom-2 right-3 sm:right-4 z-20 flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => engineRef.current?.jump()}
-              aria-label="Jump"
-              className="flex lg:hidden items-center justify-center w-11 h-11 [@media(max-height:500px)]:w-10 [@media(max-height:500px)]:h-10 rounded-full bg-slate-950/55 active:bg-sky-500/80 backdrop-blur-md border border-white/20 shadow-lg text-white transition cursor-pointer"
-            >
-              <ArrowUp className="w-5 h-5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => engineRef.current?.roll()}
-              aria-label="Roll"
-              className="flex lg:hidden items-center justify-center w-11 h-11 [@media(max-height:500px)]:w-10 [@media(max-height:500px)]:h-10 rounded-full bg-slate-950/55 active:bg-amber-400/80 backdrop-blur-md border border-white/20 shadow-lg text-white transition cursor-pointer"
-            >
-              <ArrowDown className="w-5 h-5" />
-            </button>
-            <button
-              type="button"
-              disabled={progress.hoverboards <= 0 || hud.hoverboardRemaining > 0 || hud.isCarMode}
-              onClick={() => engineRef.current?.activateHoverboard()}
-              className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-sky-400 to-blue-600 disabled:from-slate-800/70 disabled:to-slate-900/70 disabled:text-slate-400 border border-white/20 shadow-lg shadow-sky-500/25 disabled:shadow-none px-4 py-2.5 [@media(max-height:500px)]:py-2 text-xs font-bold text-white cursor-pointer disabled:cursor-not-allowed tabular-nums transition"
-            >
-              <Shield className="w-4 h-4" />
-              <span>
-                {hud.hoverboardRemaining > 0
-                  ? 'Active'
-                  : `Board (${progress.hoverboards})`}
-              </span>
-            </button>
+            {hud.isCarMode ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => engineRef.current?.moveLeft()}
+                  aria-label="Steer left"
+                  className="flex items-center justify-center w-12 h-12 bg-[rgba(15,17,21,0.82)] active:bg-[#FACC15] active:text-black border border-white/25 text-white transition cursor-pointer"
+                >
+                  <ArrowLeft className="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => engineRef.current?.moveRight()}
+                  aria-label="Steer right"
+                  className="flex items-center justify-center w-12 h-12 bg-[rgba(15,17,21,0.82)] active:bg-[#FACC15] active:text-black border border-white/25 text-white transition cursor-pointer"
+                >
+                  <ArrowRight className="w-5 h-5" />
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => engineRef.current?.jump()}
+                  aria-label="Jump"
+                  className="flex lg:hidden items-center justify-center w-11 h-11 [@media(max-height:500px)]:w-10 [@media(max-height:500px)]:h-10 rounded-full bg-slate-950/55 active:bg-sky-500/80 backdrop-blur-md border border-white/20 shadow-lg text-white transition cursor-pointer"
+                >
+                  <ArrowUp className="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => engineRef.current?.roll()}
+                  aria-label="Roll"
+                  className="flex lg:hidden items-center justify-center w-11 h-11 [@media(max-height:500px)]:w-10 [@media(max-height:500px)]:h-10 rounded-full bg-slate-950/55 active:bg-amber-400/80 backdrop-blur-md border border-white/20 shadow-lg text-white transition cursor-pointer"
+                >
+                  <ArrowDown className="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={progress.hoverboards <= 0 || hud.hoverboardRemaining > 0 || hud.isCarMode}
+                  onClick={() => engineRef.current?.activateHoverboard()}
+                  className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-sky-400 to-blue-600 disabled:from-slate-800/70 disabled:to-slate-900/70 disabled:text-slate-400 border border-white/20 shadow-lg shadow-sky-500/25 disabled:shadow-none px-4 py-2.5 [@media(max-height:500px)]:py-2 text-xs font-bold text-white cursor-pointer disabled:cursor-not-allowed tabular-nums transition"
+                >
+                  <Shield className="w-4 h-4" />
+                  <span>
+                    {hud.hoverboardRemaining > 0
+                      ? 'Active'
+                      : `Board (${progress.hoverboards})`}
+                  </span>
+                </button>
+              </>
+            )}
           </div>
         </>
       )}
@@ -610,15 +754,56 @@ export function MetroSprintView({
             </div>
 
             <div className="mt-3.5 flex items-center justify-between text-xs font-medium text-slate-300 tabular-nums">
-              <span>All-Time Best: {progress.highScore.toLocaleString()}</span>
-              <span className="text-amber-200">Bank: {progress.coins.toLocaleString()} Coins</span>
+              <span>Best: {progress.highScore.toLocaleString()}</span>
+              <span className="flex items-center gap-3">
+                <span className="flex items-center gap-1 text-[#FACC15]">
+                  <KeyRound className="w-3.5 h-3.5" />
+                  {progress.keys ?? 0} Keys
+                </span>
+                <span className="text-amber-200">{progress.coins.toLocaleString()} Coins</span>
+              </span>
             </div>
 
-            <div className="mt-5 flex flex-col sm:flex-row gap-2.5">
+            {/* Save Me / Revive Action — Recover immediately keeping score & distance */}
+            <div className="mt-4 flex flex-col gap-2">
+              {(progress.keys ?? 0) >= reviveKeyCost ? (
+                <button
+                  type="button"
+                  onClick={handleReviveWithKey}
+                  className="w-full flex items-center justify-center gap-2 bg-[#FACC15] hover:bg-[#fde047] text-black py-3 text-xs sm:text-sm font-extrabold uppercase tracking-[0.12em] transition cursor-pointer"
+                >
+                  <KeyRound className="w-4 h-4" />
+                  Save Me · Use {reviveKeyCost} {reviveKeyCost === 1 ? 'Key' : 'Keys'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={progress.coins < REVIVE_COIN_COST}
+                  onClick={handleReviveWithCoins}
+                  className="w-full flex items-center justify-center gap-2 bg-[#FACC15] hover:bg-[#fde047] disabled:bg-white/10 disabled:text-slate-400 text-black py-3 text-xs sm:text-sm font-extrabold uppercase tracking-[0.12em] transition cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <Coins className="w-4 h-4" />
+                  Save Me · {REVIVE_COIN_COST} Coins
+                </button>
+              )}
+
+              {(progress.keys ?? 0) < 2 && progress.coins >= KEY_PACK_COST && (
+                <button
+                  type="button"
+                  onClick={handleBuyKeyPack}
+                  className="w-full flex items-center justify-center gap-2 border border-[#FACC15]/50 hover:bg-[#FACC15]/10 text-[#FACC15] py-2 text-[11px] font-bold uppercase tracking-[0.1em] transition cursor-pointer"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  Stock +{KEY_PACK_AMOUNT} Keys · {KEY_PACK_COST} Coins
+                </button>
+              )}
+            </div>
+
+            <div className="mt-2.5 flex flex-col sm:flex-row gap-2.5">
               <button
                 type="button"
                 onClick={handleStartRun}
-                className="flex-1 flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-sky-400 to-blue-600 shadow-lg shadow-sky-500/25 py-3 text-sm font-bold text-white hover:scale-[1.02] transition cursor-pointer"
+                className="flex-1 flex items-center justify-center gap-2 bg-white/10 hover:bg-white/20 border border-white/15 py-3 text-sm font-bold text-white transition cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
                 Run Again
@@ -626,9 +811,9 @@ export function MetroSprintView({
               <button
                 type="button"
                 onClick={onOpenArmory}
-                className="flex-1 flex items-center justify-center gap-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 py-3 text-sm font-semibold text-white transition cursor-pointer"
+                className="flex-1 flex items-center justify-center gap-2 bg-white/5 hover:bg-white/15 border border-white/15 py-3 text-sm font-semibold text-white transition cursor-pointer"
               >
-                <SlidersHorizontal className="w-4 h-4 text-sky-300" />
+                <SlidersHorizontal className="w-4 h-4 text-[#FACC15]" />
                 Armory
               </button>
             </div>

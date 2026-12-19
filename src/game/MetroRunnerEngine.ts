@@ -150,11 +150,12 @@ export class MetroRunnerEngine {
   private cameraShake = 0;
   private runAnimPhase = 0;
 
-  private forwardSpeed = 21;
+  private forwardSpeed = 12.5;
   private distance = 0;
   private score = 0;
   private runCoins = 0;
   private carTakedowns = 0;
+  private revivesUsed = 0;
   private wasCarActive = false;
   private isNewRecord = false;
   private hoverboardRemaining = 0;
@@ -482,15 +483,16 @@ export class MetroRunnerEngine {
     this.coyoteTimer = 0;
     this.invulnTimer = 0;
     this.cameraShake = 0;
-    this.forwardSpeed = 21;
+    this.forwardSpeed = 12.5;
     this.distance = 0;
     this.score = 0;
     this.runCoins = 0;
     this.carTakedowns = 0;
+    this.revivesUsed = 0;
     this.wasCarActive = false;
     this.isNewRecord = false;
     this.hoverboardRemaining = 0;
-    this.nextWaveZ = -42;
+    this.nextWaveZ = -64;
 
     for (const key of Object.keys(this.powerUpTimers) as PowerUpType[]) {
       this.powerUpTimers[key].remaining = 0;
@@ -516,10 +518,55 @@ export class MetroRunnerEngine {
       this.gltfCar.root.visible = false;
     }
 
-    this.spawnCoinLine(1, -22, 6, 0.9);
-    while (this.nextWaveZ > -140) {
+    this.spawnCoinLine(1, -20, 7, 0.9);
+    while (this.nextWaveZ > -145) {
       this.spawnNextWave();
     }
+    this.emitHUD();
+  }
+
+  public getReviveKeyCost(): number {
+    return Math.min(4, Math.pow(2, this.revivesUsed));
+  }
+
+  public reviveRun(): void {
+    if (this.phase !== 'gameover') return;
+    // Clear all obstacles within a generous safe recovery buffer ahead and behind the player
+    for (let i = this.obstacles.length - 1; i >= 0; i--) {
+      const obs = this.obstacles[i];
+      if (obs.z > -44 && obs.z < 18) {
+        this.scene.remove(obs.mesh);
+        this.obstacles.splice(i, 1);
+      }
+    }
+    this.revivesUsed += 1;
+    this.phase = 'playing';
+    this.playerY = 0;
+    this.playerVy = 0;
+    this.isGrounded = true;
+    this.rollTimer = 0;
+    this.jumpBufferTimer = 0;
+    this.coyoteTimer = 0;
+    this.invulnTimer = 3.2;
+    this.cameraShake = 0;
+    this.forwardSpeed = Math.max(12.5, this.forwardSpeed * 0.72);
+    if (this.runnerRig) {
+      this.runnerRig.root.visible = true;
+      this.runnerRig.root.position.set(this.playerX, 0, 0);
+      this.runnerRig.root.rotation.set(0, 0, 0);
+      this.runnerRig.bodyPivot.visible = !this.gltfRunner;
+      this.runnerRig.bodyPivot.rotation.set(0, 0, 0);
+      this.runnerRig.bodyPivot.scale.set(1, 1, 1);
+    }
+    if (this.gltfRunner) {
+      this.gltfRunner.root.visible = true;
+      this.gltfRunner.root.position.set(0, 0, 0);
+      this.gltfRunner.root.rotation.set(0, 0, 0);
+      this.gltfRunner.root.scale.set(1, 1, 1);
+    }
+    this.spawnSparkBurst(this.playerX, 1.1, 0, 28);
+    soundFX.playPowerUp();
+    this.clock.getDelta();
     this.emitHUD();
   }
 
@@ -990,7 +1037,11 @@ export class MetroRunnerEngine {
   }
 
   private tickPlaying(delta: number, elapsed: number): void {
-    const baseSpeed = Math.min(42, 21 + this.distance * 0.014);
+    // Gentle slow start (12.5 m/s) ramping smoothly up to 21 m/s by 320m, then cruising faster up to 40 m/s
+    const baseSpeed =
+      this.distance < 320
+        ? 12.5 + (this.distance / 320) * 8.5
+        : Math.min(40, 21 + (this.distance - 320) * 0.012);
     const jetpackActive = this.powerUpTimers.jetpack.remaining > 0;
     const carActive = this.powerUpTimers.car.remaining > 0;
     const sneakersActive = this.powerUpTimers.sneakers.remaining > 0;
@@ -1221,7 +1272,10 @@ export class MetroRunnerEngine {
 
     this.runnerRig.root.position.set(this.playerX, this.playerY, 0);
     this.runnerRig.root.rotation.set(0, 0, 0);
-    this.runnerRig.root.visible = true;
+    // Crisp arcade flicker while recovery shield is active after revive/hoverboard save
+    const shieldBlinkVisible =
+      this.invulnTimer <= 0 || carActive || Math.floor(elapsed * 16) % 2 === 0;
+    this.runnerRig.root.visible = shieldBlinkVisible;
     if (this.runnerLight) {
       this.runnerLight.position.set(this.playerX, this.playerY + 2.4, 2.5);
     }
@@ -1396,7 +1450,7 @@ export class MetroRunnerEngine {
       ? Math.min(98, baseFov + 10)
       : jetpackActive
         ? Math.min(94, baseFov + 6)
-        : Math.max(56, baseFov - 12 + (this.forwardSpeed - 21) * 0.35);
+        : Math.max(56, baseFov - 10 + (this.forwardSpeed - 12.5) * 0.34);
 
     this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, targetCamX, 9, delta);
     this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, targetCamY, 8, delta);
@@ -1441,6 +1495,11 @@ export class MetroRunnerEngine {
       hoverboardDuration: HOVERBOARD_DURATION,
       isCarMode: this.powerUpTimers.car.remaining > 0,
       carTakedowns: this.carTakedowns,
+      revivesUsed: this.revivesUsed,
+      invulnRemaining: this.invulnTimer,
+      speedKmh: Math.round(
+        this.forwardSpeed * (this.powerUpTimers.car.remaining > 0 ? 7.6 : 2.1),
+      ),
       webglError: this.webglError,
       isNewRecord: this.isNewRecord,
     });

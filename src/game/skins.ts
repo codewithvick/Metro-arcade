@@ -12,6 +12,9 @@ import type {
 import {createEmptyDailyState, getLocalDateKey} from './missions';
 
 export const HOVERBOARD_PACK_COST = 40;
+export const KEY_PACK_COST = 120;
+export const KEY_PACK_AMOUNT = 3;
+export const REVIVE_COIN_COST = 50;
 export const MAX_UPGRADE_LEVEL = 5;
 
 export const WEAPON_DEFINITIONS: WeaponDefinition[] = [
@@ -206,6 +209,16 @@ export const HOVERBOARD_STYLES: BoardStyle[] = [
 ];
 
 export const CAR_STYLES: CarStyle[] = [
+  {
+    id: 'lambo-gt',
+    name: 'Lambo GT',
+    category: 'V12 Supercar',
+    modelId: 'lambo',
+    cost: 0,
+    bodyColor: '#facc15',
+    accentColor: '#18181b',
+    glowColor: '#facc15',
+  },
   {
     id: 'crimson-gt',
     name: '458 Italia Blue',
@@ -452,8 +465,8 @@ export const DEFAULT_PROGRESS: PlayerProgress = {
   selectedSkinId: 'jett-rebel',
   unlockedBoards: ['classic-amber'],
   selectedBoardId: 'classic-amber',
-  unlockedCars: ['crimson-gt', 'formula-gp'],
-  selectedCarId: 'formula-gp',
+  unlockedCars: ['lambo-gt', 'crimson-gt', 'formula-gp'],
+  selectedCarId: 'lambo-gt',
   selectedWeaponId: 'm4-vanguard',
   weaponUpgrades: {
     'm4-vanguard': 0,
@@ -461,6 +474,7 @@ export const DEFAULT_PROGRESS: PlayerProgress = {
     'lr50-rail': 0,
   },
   hoverboards: 3,
+  keys: 5,
   soundEnabled: true,
   upgrades: {
     magnet: 0,
@@ -519,11 +533,12 @@ export function loadProgress(): PlayerProgress {
       : [...DEFAULT_PROGRESS.unlockedCars];
     if (!unlockedCars.includes('formula-gp')) unlockedCars.push('formula-gp');
     if (!unlockedCars.includes('crimson-gt')) unlockedCars.unshift('crimson-gt');
+    if (!unlockedCars.includes('lambo-gt')) unlockedCars.unshift('lambo-gt');
 
     const selectedCarId =
       parsed.selectedCarId && validCarIds.has(parsed.selectedCarId)
         ? parsed.selectedCarId
-        : 'formula-gp';
+        : 'lambo-gt';
 
     const today = getLocalDateKey();
     const dailyMissions =
@@ -571,6 +586,8 @@ export function loadProgress(): PlayerProgress {
       claimedAchievements: Array.isArray(parsed.claimedAchievements)
         ? parsed.claimedAchievements
         : [],
+      hoverboards: typeof parsed.hoverboards === 'number' ? Math.max(0, Math.floor(parsed.hoverboards)) : 3,
+      keys: typeof parsed.keys === 'number' ? Math.max(0, Math.floor(parsed.keys)) : 5,
       loginStreak: typeof parsed.loginStreak === 'number' ? Math.max(1, parsed.loginStreak) : 1,
       lastVisitDate: typeof parsed.lastVisitDate === 'string' ? parsed.lastVisitDate : today,
     };
