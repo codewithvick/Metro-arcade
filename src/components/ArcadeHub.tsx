@@ -283,8 +283,14 @@ export function ArcadeHub({
     scene.add(rimLight);
 
     const heroGroup = new THREE.Group();
-    // Offset slightly right on desktop so left frosted Active Mode card floats cleanly over open sky/ocean
-    const getTargetOffsetX = () => (container.clientWidth >= 1024 ? 1.35 : 0);
+    // Shift hero right on desktop & landscape viewports so left Active Mode card floats cleanly over open sky/ocean
+    const getTargetOffsetX = () => {
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w >= 1024) return 1.35;
+      if (w >= 620 && w > h * 1.15) return 1.1;
+      return 0;
+    };
     heroGroup.position.set(getTargetOffsetX(), 0.02, 0);
     scene.add(heroGroup);
 
@@ -542,254 +548,270 @@ export function ArcadeHub({
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-slate-950/38 via-slate-950/10 to-transparent" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-52 bg-gradient-to-t from-slate-950/55 via-slate-950/20 to-transparent" />
 
-      {/* Floating Minimal Top Navigation Bar */}
-      <header className="absolute top-0 inset-x-0 z-20 px-4 sm:px-7 py-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2.5 rounded-full bg-slate-950/35 backdrop-blur-md border border-white/25 px-4 py-2 shadow-lg shadow-slate-950/15">
-            <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-tr from-sky-400 to-cyan-200 shadow-[0_0_10px_rgba(56,189,248,0.85)]" />
-            <span className="text-sm sm:text-base font-extrabold tracking-tight text-white whitespace-nowrap">
-              COBALT ZERO <span className="text-sky-300 font-semibold">3D</span>
-            </span>
-          </div>
-          <OfflineStatusNotice />
-        </div>
-
-        <nav className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
-          {/* Coins Pill */}
-          <div className="flex items-center gap-1.5 rounded-full bg-slate-950/40 backdrop-blur-md border border-white/25 px-3.5 py-1.5 text-xs sm:text-sm font-bold text-white shadow-lg shadow-slate-950/15 tabular-nums whitespace-nowrap shrink-0">
-            <Coins className="w-4 h-4 text-amber-300" />
-            <span>{progress.coins.toLocaleString()}</span>
-          </div>
-
-          <PWAInstallButton />
-
-          {/* Daily Missions Button */}
-          <button
-            type="button"
-            onClick={onOpenMissions}
-            className="relative flex items-center gap-1.5 rounded-full bg-slate-950/40 hover:bg-slate-900/65 backdrop-blur-md border border-white/25 px-3.5 py-1.5 text-xs font-semibold text-white transition cursor-pointer whitespace-nowrap shrink-0 shadow-lg shadow-slate-950/15"
-          >
-            <Target className="w-3.5 h-3.5 text-sky-300" />
-            <span className="hidden sm:inline">Missions</span>
-            {claimableMissions > 0 && (
-              <span className="ml-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold tabular-nums">
-                {claimableMissions}
+      {/* Responsive Flex Overlay Shell — zero overlap on mobile portrait, landscape, tablet & desktop */}
+      <div className="relative z-20 flex flex-col justify-between w-full h-full pointer-events-none">
+        {/* Floating Minimal Top Navigation Bar */}
+        <header className="pointer-events-auto shrink-0 safe-pt safe-px sm:px-7 sm:py-4 flex items-center justify-between gap-2 [@media(max-height:520px)]:py-2">
+          <div className="flex items-center gap-2 min-w-0 shrink-0">
+            <div className="flex items-center gap-2 rounded-full bg-slate-950/38 backdrop-blur-md border border-white/25 px-3 sm:px-4 py-1.5 sm:py-2 shadow-lg shadow-slate-950/15">
+              <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-gradient-to-tr from-sky-400 to-cyan-200 shadow-[0_0_10px_rgba(56,189,248,0.85)] shrink-0" />
+              <span className="text-xs sm:text-base font-extrabold tracking-tight text-white whitespace-nowrap">
+                COBALT <span className="hidden xs:inline sm:inline">ZERO </span>
+                <span className="text-sky-300 font-semibold">3D</span>
               </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenArmory}
-            className="flex items-center gap-1.5 rounded-full bg-slate-950/40 hover:bg-slate-900/65 backdrop-blur-md border border-white/25 px-3.5 py-1.5 text-xs font-semibold text-white transition cursor-pointer whitespace-nowrap shrink-0 shadow-lg shadow-slate-950/15"
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5 text-cyan-300" />
-            <span className="hidden sm:inline">Armory</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenStory}
-            className="flex items-center gap-1.5 rounded-full bg-slate-950/40 hover:bg-slate-900/65 backdrop-blur-md border border-white/25 px-3.5 py-1.5 text-xs font-semibold text-white transition cursor-pointer whitespace-nowrap shrink-0 shadow-lg shadow-slate-950/15"
-          >
-            <BookOpen className="w-3.5 h-3.5 text-indigo-300" />
-            <span className="hidden md:inline">Story</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenStats}
-            className="relative flex items-center gap-1.5 rounded-full bg-slate-950/40 hover:bg-slate-900/65 backdrop-blur-md border border-white/25 px-3.5 py-1.5 text-xs font-semibold text-white transition cursor-pointer whitespace-nowrap shrink-0 shadow-lg shadow-slate-950/15"
-          >
-            <BarChart3 className="w-3.5 h-3.5 text-emerald-300" />
-            <span className="hidden md:inline">Stats</span>
-            {claimableAchievements > 0 && (
-              <span className="ml-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-400 text-slate-950 text-[10px] font-extrabold tabular-nums">
-                {claimableAchievements}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void toggleFullscreen()}
-            aria-label="Toggle fullscreen"
-            className="flex items-center justify-center w-8 h-8 rounded-full bg-slate-950/40 hover:bg-slate-900/65 backdrop-blur-md border border-white/25 text-white transition cursor-pointer shrink-0 shadow-lg shadow-slate-950/15"
-          >
-            {isFullscreen ? (
-              <Minimize2 className="w-3.5 h-3.5" />
-            ) : (
-              <Maximize2 className="w-3.5 h-3.5" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            aria-label="Open settings"
-            className="flex items-center justify-center w-8 h-8 rounded-full bg-slate-950/40 hover:bg-slate-900/65 backdrop-blur-md border border-white/25 text-white transition cursor-pointer shrink-0 shadow-lg shadow-slate-950/15"
-          >
-            <Settings className="w-3.5 h-3.5" />
-          </button>
-        </nav>
-      </header>
-
-      {/* Active Mode Floating Frosted Glass Card (Left side, clean & ZERO truncation) */}
-      <section className="absolute left-4 sm:left-7 top-1/2 -translate-y-[58%] z-20 w-[calc(100%-2rem)] sm:w-auto sm:max-w-[460px] pointer-events-auto">
-        <div className="rounded-3xl bg-slate-950/42 backdrop-blur-md border border-white/25 p-5 sm:p-7 shadow-[0_20px_60px_rgba(2,6,23,0.32)]">
-          {/* Subtitle Pill — full text, never truncated */}
-          <div className="inline-flex items-center gap-2 rounded-full bg-white/15 border border-white/20 px-3.5 py-1 text-[11px] font-medium text-sky-100 leading-tight mb-3.5">
-            <ActiveIcon className="w-3.5 h-3.5 shrink-0 text-cyan-200" />
-            <span className="whitespace-normal">{activeMeta.subtitlePills}</span>
+            </div>
+            <div className="hidden sm:block">
+              <OfflineStatusNotice />
+            </div>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-[1.04]">
-            {activeMeta.title}
-          </h1>
+          <nav className="flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar min-w-0 pl-1">
+            {/* Coins Pill */}
+            <div className="flex items-center gap-1 sm:gap-1.5 rounded-full bg-slate-950/42 backdrop-blur-md border border-white/25 px-2.5 sm:px-3.5 py-1.5 text-xs sm:text-sm font-bold text-white shadow-lg shadow-slate-950/15 tabular-nums whitespace-nowrap shrink-0">
+              <Coins className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300" />
+              <span>{progress.coins.toLocaleString()}</span>
+            </div>
 
-          <p className="mt-3 text-sm sm:text-[15px] text-slate-100/90 leading-relaxed max-w-md">
-            {activeMeta.description}
-          </p>
+            <div className="hidden sm:flex shrink-0">
+              <PWAInstallButton />
+            </div>
 
-          {/* Clean Inline Stats */}
-          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs sm:text-sm font-medium text-white/95 tabular-nums">
-            <span className="inline-flex items-center gap-1.5">
-              <Trophy className="w-4 h-4 text-amber-300" />
-              {activeMeta.getStat(progress)}
-            </span>
-            <span className="text-white/35">|</span>
-            <span>
-              {progress.unlockedCars.length}/{CAR_STYLES.length} Cars ·{' '}
-              {progress.unlockedSkins.length}/{CHARACTER_SKINS.length} Skins
-            </span>
-          </div>
-
-          {/* Primary Play CTA + Secondary Quick Access */}
-          <div className="mt-6 flex items-center gap-3">
+            {/* Daily Missions Button */}
             <button
               type="button"
-              onClick={() => onSelectGame(activeMeta.id)}
-              className={`group flex-1 sm:flex-none inline-flex items-center justify-center gap-2.5 rounded-full bg-gradient-to-r ${activeMeta.buttonGradient} px-8 py-3.5 text-sm sm:text-base font-bold tracking-wide text-white shadow-[0_10px_30px_rgba(14,165,233,0.4)] hover:scale-[1.03] active:scale-[0.97] transition cursor-pointer`}
+              onClick={onOpenMissions}
+              aria-label="Daily Missions"
+              className="relative flex items-center gap-1.5 rounded-full bg-slate-950/42 hover:bg-slate-900/65 backdrop-blur-md border border-white/25 px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold text-white transition cursor-pointer whitespace-nowrap shrink-0 shadow-lg shadow-slate-950/15"
             >
-              <Play className="w-4 h-4 fill-current transition-transform group-hover:translate-x-0.5" />
-              PLAY
+              <Target className="w-3.5 h-3.5 text-sky-300" />
+              <span className="hidden sm:inline">Missions</span>
+              {claimableMissions > 0 && (
+                <span className="ml-0.5 inline-flex items-center justify-center min-w-[16px] h-[16px] px-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold tabular-nums">
+                  {claimableMissions}
+                </span>
+              )}
             </button>
 
             <button
               type="button"
               onClick={onOpenArmory}
-              className="inline-flex items-center gap-1.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-4 py-3.5 text-xs sm:text-sm font-semibold text-white transition cursor-pointer"
+              aria-label="Armory"
+              className="flex items-center gap-1.5 rounded-full bg-slate-950/42 hover:bg-slate-900/65 backdrop-blur-md border border-white/25 px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold text-white transition cursor-pointer whitespace-nowrap shrink-0 shadow-lg shadow-slate-950/15"
             >
-              Garage
-              <ChevronRight className="w-4 h-4" />
+              <SlidersHorizontal className="w-3.5 h-3.5 text-cyan-300" />
+              <span className="hidden sm:inline">Armory</span>
             </button>
-          </div>
-        </div>
-      </section>
 
-      {/* Subtle Floating Vehicle Class Switcher when inspecting racing modes */}
-      {isRacingHero && (
-        <div className="hidden lg:flex absolute right-7 bottom-[126px] z-20 items-center gap-1.5 rounded-full bg-slate-950/38 backdrop-blur-md border border-white/20 p-1.5 shadow-lg shadow-slate-950/20">
-          {SHOWCASE_CLASSES.map((cls) => {
-            const active = showcaseCarId === cls.carId;
-            return (
-              <button
-                key={cls.carId}
-                type="button"
-                onClick={() => handleQuickCarSwitch(cls.carId)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
-                  active
-                    ? 'bg-white text-slate-950 shadow-sm'
-                    : 'text-white/85 hover:text-white hover:bg-white/15'
-                }`}
-              >
-                {cls.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
+            <button
+              type="button"
+              onClick={onOpenStory}
+              aria-label="Story"
+              className="flex items-center gap-1.5 rounded-full bg-slate-950/42 hover:bg-slate-900/65 backdrop-blur-md border border-white/25 px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold text-white transition cursor-pointer whitespace-nowrap shrink-0 shadow-lg shadow-slate-950/15"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-indigo-300" />
+              <span className="hidden md:inline">Story</span>
+            </button>
 
-      {/* Bottom Sleek Floating 5-Mode Carousel */}
-      <footer className="absolute bottom-4 inset-x-4 sm:inset-x-7 z-20">
-        <div className="flex lg:grid lg:grid-cols-5 gap-2.5 sm:gap-3 overflow-x-auto no-scrollbar pb-1">
-          {GAME_MODES.map((mode) => {
-            const Icon = mode.icon;
-            const active = mode.id === heroId;
-            return (
-              <div
-                key={mode.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => setHeroId(mode.id)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') setHeroId(mode.id);
-                }}
-                className={`group shrink-0 w-[220px] lg:w-auto rounded-2xl p-3.5 backdrop-blur-md border transition-all duration-200 cursor-pointer flex flex-col justify-between gap-2 ${
-                  active
-                    ? 'bg-slate-950/65 border-white/45 shadow-[0_12px_36px_rgba(2,6,23,0.42)] -translate-y-0.5'
-                    : 'bg-slate-950/38 border-white/18 hover:bg-slate-950/55 hover:border-white/35'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="text-[11px] font-bold tabular-nums"
-                        style={{color: mode.accentCss}}
-                      >
-                        {mode.num}
-                      </span>
-                      <span className="text-xs sm:text-sm font-bold text-white truncate">
-                        {mode.shortTitle}
-                      </span>
-                    </div>
-                    <div className="text-[11px] text-slate-300 mt-0.5 truncate">
-                      {mode.genre}
-                    </div>
-                  </div>
-                  <div
-                    className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 transition ${
-                      active ? 'bg-white/20' : 'bg-white/10 group-hover:bg-white/15'
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5 text-white" />
-                  </div>
+            <button
+              type="button"
+              onClick={onOpenStats}
+              aria-label="Stats and Achievements"
+              className="relative flex items-center gap-1.5 rounded-full bg-slate-950/42 hover:bg-slate-900/65 backdrop-blur-md border border-white/25 px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold text-white transition cursor-pointer whitespace-nowrap shrink-0 shadow-lg shadow-slate-950/15"
+            >
+              <BarChart3 className="w-3.5 h-3.5 text-emerald-300" />
+              <span className="hidden md:inline">Stats</span>
+              {claimableAchievements > 0 && (
+                <span className="ml-0.5 inline-flex items-center justify-center min-w-[16px] h-[16px] px-1 rounded-full bg-emerald-400 text-slate-950 text-[10px] font-extrabold tabular-nums">
+                  {claimableAchievements}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void toggleFullscreen()}
+              aria-label="Toggle fullscreen"
+              className="hidden sm:flex items-center justify-center w-8 h-8 rounded-full bg-slate-950/42 hover:bg-slate-900/65 backdrop-blur-md border border-white/25 text-white transition cursor-pointer shrink-0 shadow-lg shadow-slate-950/15"
+            >
+              {isFullscreen ? (
+                <Minimize2 className="w-3.5 h-3.5" />
+              ) : (
+                <Maximize2 className="w-3.5 h-3.5" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              aria-label="Open settings"
+              className="flex items-center justify-center w-8 h-8 rounded-full bg-slate-950/42 hover:bg-slate-900/65 backdrop-blur-md border border-white/25 text-white transition cursor-pointer shrink-0 shadow-lg shadow-slate-950/15"
+            >
+              <Settings className="w-3.5 h-3.5" />
+            </button>
+          </nav>
+        </header>
+
+        {/* Middle Stage: On portrait mobile, card docks cleanly near bottom leaving sky/car clear above; on desktop/landscape floats left */}
+        <main className="flex-1 min-h-0 flex flex-col justify-end lg:justify-center [@media(max-height:520px)]:justify-center safe-px sm:px-7 py-2 sm:py-3">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-2.5 sm:gap-4 w-full">
+            <section className="pointer-events-auto w-full sm:max-w-[440px] [@media(max-height:520px)]:max-w-[330px]">
+              <div className="rounded-2xl sm:rounded-3xl bg-slate-950/44 backdrop-blur-md border border-white/25 p-3.5 sm:p-6 [@media(max-height:520px)]:p-3 shadow-[0_20px_60px_rgba(2,6,23,0.32)]">
+                {/* Subtitle Pill — full text, never truncated */}
+                <div className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-white/15 border border-white/20 px-2.5 sm:px-3.5 py-0.5 sm:py-1 text-[10px] sm:text-[11px] font-medium text-sky-100 leading-tight mb-2 sm:mb-3 [@media(max-height:520px)]:hidden">
+                  <ActiveIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 text-cyan-200" />
+                  <span className="whitespace-normal">{activeMeta.subtitlePills}</span>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <span className="text-[11px] font-medium text-slate-200 tabular-nums truncate">
-                    {mode.getStat(progress)}
+                <h1 className="text-2xl sm:text-4xl lg:text-5xl [@media(max-height:520px)]:text-2xl font-extrabold tracking-tight text-white leading-[1.04]">
+                  {activeMeta.title}
+                </h1>
+
+                <p className="mt-1.5 sm:mt-2.5 text-xs sm:text-sm text-slate-100/90 leading-relaxed max-w-md [@media(max-height:520px)]:hidden">
+                  {activeMeta.description}
+                </p>
+
+                {/* Clean Inline Stats */}
+                <div className="mt-2.5 sm:mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] sm:text-sm font-medium text-white/95 tabular-nums">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Trophy className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300" />
+                    {activeMeta.getStat(progress)}
                   </span>
+                  <span className="text-white/35">|</span>
+                  <span>
+                    {progress.unlockedCars.length}/{CAR_STYLES.length} Cars ·{' '}
+                    {progress.unlockedSkins.length}/{CHARACTER_SKINS.length} Skins
+                  </span>
+                </div>
+
+                {/* Primary Play CTA + Secondary Quick Access */}
+                <div className="mt-3 sm:mt-5 [@media(max-height:520px)]:mt-2.5 flex items-center gap-2.5">
                   <button
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setHeroId(mode.id);
-                      onSelectGame(mode.id);
-                    }}
-                    className={`rounded-full px-3 py-1 text-[11px] font-bold transition cursor-pointer shrink-0 ${
-                      active
-                        ? `bg-gradient-to-r ${mode.buttonGradient} text-white shadow-sm`
-                        : 'bg-white/15 hover:bg-white/25 text-white'
-                    }`}
+                    onClick={() => onSelectGame(activeMeta.id)}
+                    className={`group flex-1 sm:flex-none inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r ${activeMeta.buttonGradient} px-6 sm:px-8 py-2.5 sm:py-3.5 [@media(max-height:520px)]:py-2 text-xs sm:text-base font-bold tracking-wide text-white shadow-[0_10px_30px_rgba(14,165,233,0.4)] hover:scale-[1.03] active:scale-[0.97] transition cursor-pointer`}
                   >
+                    <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current transition-transform group-hover:translate-x-0.5" />
                     PLAY
                   </button>
-                </div>
 
-                {/* Subtle active indicator line */}
-                {active && (
-                  <div
-                    className="h-0.5 w-full rounded-full mt-0.5"
-                    style={{backgroundColor: mode.accentCss}}
-                  />
-                )}
+                  <button
+                    type="button"
+                    onClick={onOpenArmory}
+                    className="inline-flex items-center gap-1 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-3.5 sm:px-4 py-2.5 sm:py-3.5 [@media(max-height:520px)]:py-2 text-xs sm:text-sm font-semibold text-white transition cursor-pointer"
+                  >
+                    Garage
+                    <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  </button>
+                </div>
               </div>
-            );
-          })}
-        </div>
-      </footer>
+            </section>
+
+            {/* Floating Vehicle Class Switcher when inspecting racing modes (responsive & scrollable) */}
+            {isRacingHero && (
+              <div className="pointer-events-auto flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full rounded-full bg-slate-950/40 backdrop-blur-md border border-white/20 p-1 shadow-lg shadow-slate-950/20 self-start lg:self-end">
+                {SHOWCASE_CLASSES.map((cls) => {
+                  const active = showcaseCarId === cls.carId;
+                  return (
+                    <button
+                      key={cls.carId}
+                      type="button"
+                      onClick={() => handleQuickCarSwitch(cls.carId)}
+                      className={`px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
+                        active
+                          ? 'bg-white text-slate-950 shadow-sm'
+                          : 'text-white/85 hover:text-white hover:bg-white/15'
+                      }`}
+                    >
+                      {cls.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </main>
+
+        {/* Bottom Sleek Floating 5-Mode Carousel */}
+        <footer className="pointer-events-auto shrink-0 safe-px safe-pb sm:px-7 sm:pb-4 [@media(max-height:520px)]:pb-2">
+          <div className="flex lg:grid lg:grid-cols-5 gap-2 sm:gap-3 overflow-x-auto no-scrollbar pb-0.5 snap-x snap-mandatory">
+            {GAME_MODES.map((mode) => {
+              const Icon = mode.icon;
+              const active = mode.id === heroId;
+              return (
+                <div
+                  key={mode.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setHeroId(mode.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') setHeroId(mode.id);
+                  }}
+                  className={`group snap-start shrink-0 w-[184px] sm:w-[216px] lg:w-auto rounded-2xl p-2.5 sm:p-3.5 [@media(max-height:520px)]:p-2 backdrop-blur-md border transition-all duration-200 cursor-pointer flex flex-col justify-between gap-1.5 sm:gap-2 ${
+                    active
+                      ? 'bg-slate-950/68 border-white/45 shadow-[0_12px_36px_rgba(2,6,23,0.42)] -translate-y-0.5'
+                      : 'bg-slate-950/40 border-white/18 hover:bg-slate-950/55 hover:border-white/35'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 sm:gap-2">
+                        <span
+                          className="text-[10px] sm:text-[11px] font-bold tabular-nums"
+                          style={{color: mode.accentCss}}
+                        >
+                          {mode.num}
+                        </span>
+                        <span className="text-xs sm:text-sm font-bold text-white truncate">
+                          {mode.shortTitle}
+                        </span>
+                      </div>
+                      <div className="text-[10px] sm:text-[11px] text-slate-300 mt-0.5 truncate [@media(max-height:520px)]:hidden">
+                        {mode.genre}
+                      </div>
+                    </div>
+                    <div
+                      className={`w-6 h-6 sm:w-7 sm:h-7 rounded-xl flex items-center justify-center shrink-0 transition ${
+                        active ? 'bg-white/20' : 'bg-white/10 group-hover:bg-white/15'
+                      }`}
+                    >
+                      <Icon className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-white" />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <span className="text-[10px] sm:text-[11px] font-medium text-slate-200 tabular-nums truncate">
+                      {mode.getStat(progress)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setHeroId(mode.id);
+                        onSelectGame(mode.id);
+                      }}
+                      className={`rounded-full px-2.5 sm:px-3 py-1 text-[10px] sm:text-[11px] font-bold transition cursor-pointer shrink-0 ${
+                        active
+                          ? `bg-gradient-to-r ${mode.buttonGradient} text-white shadow-sm`
+                          : 'bg-white/15 hover:bg-white/25 text-white'
+                      }`}
+                    >
+                      PLAY
+                    </button>
+                  </div>
+
+                  {/* Subtle active indicator line */}
+                  {active && (
+                    <div
+                      className="h-0.5 w-full rounded-full mt-0.5"
+                      style={{backgroundColor: mode.accentCss}}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </footer>
+      </div>
     </div>
   );
 }

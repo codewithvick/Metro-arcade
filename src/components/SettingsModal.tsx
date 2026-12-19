@@ -36,14 +36,14 @@ export function SettingsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-md p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-md safe-p sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl bg-slate-900/82 backdrop-blur-xl border border-white/15 shadow-[0_24px_80px_rgba(2,6,23,0.55)] overflow-hidden text-white"
+        className="w-full max-w-2xl max-h-[94dvh] sm:max-h-[90dvh] flex flex-col rounded-3xl bg-slate-900/82 backdrop-blur-xl border border-white/15 shadow-[0_24px_80px_rgba(2,6,23,0.55)] overflow-hidden text-white"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-6 py-5 border-b border-white/10 flex items-center justify-between gap-4 bg-gradient-to-r from-sky-500/15 via-transparent to-cyan-500/10">
+        <div className="px-4 py-3.5 sm:px-6 sm:py-5 border-b border-white/10 flex items-center justify-between gap-3 bg-gradient-to-r from-sky-500/15 via-transparent to-cyan-500/10 shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center shadow-lg shadow-sky-500/25">
               <Sliders className="w-5 h-5 text-white" />
@@ -66,7 +66,7 @@ export function SettingsModal({
         </div>
 
         {/* Category Tabs */}
-        <div className="px-6 pt-5">
+        <div className="px-4 sm:px-6 pt-3.5 sm:pt-5 shrink-0">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 rounded-2xl bg-white/[0.06] border border-white/10 p-1">
             {[
               {id: 'controls', label: 'Controls', icon: Gamepad2},
@@ -95,7 +95,7 @@ export function SettingsModal({
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
+        <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 sm:py-5 space-y-4">
           {tab === 'controls' && (
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">

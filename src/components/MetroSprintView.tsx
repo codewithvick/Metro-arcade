@@ -5,7 +5,6 @@ import {
   BookOpen,
   Car,
   Coins,
-  Home,
   Magnet,
   Pause,
   Play,
@@ -26,6 +25,7 @@ import {MetroRunnerEngine} from '../game/MetroRunnerEngine';
 import {CAR_STYLES, CHARACTER_SKINS, POWERUP_METADATA} from '../game/skins';
 import {soundFX} from '../game/sound';
 import type {LiveGameHUDState, PlayerProgress, PowerUpType} from '../game/types';
+import {CountdownOverlay, PauseModal, useGameCountdown} from './GameOverlayControls';
 
 const INITIAL_HUD: LiveGameHUDState = {
   phase: 'menu',
@@ -76,6 +76,9 @@ export function MetroSprintView({
 
   const touchStartRef = useRef<{x: number; y: number; time: number; handled: boolean} | null>(null);
   const lastTapTimeRef = useRef<number>(0);
+  const {countdownStep, isCountingDown, startCountdown, cancelCountdown} = useGameCountdown();
+  const isCountingDownRef = useRef(false);
+  isCountingDownRef.current = isCountingDown;
 
   useEffect(() => {
     progressRef.current = progress;
@@ -141,12 +144,13 @@ export function MetroSprintView({
 
       const phase = hud.phase;
       if (e.code === 'Escape' || e.code === 'KeyP') {
+        if (isCountingDownRef.current) return;
         if (phase === 'playing') engine.pauseRun();
         else if (phase === 'paused') engine.resumeRun();
         return;
       }
 
-      if (phase === 'playing') {
+      if (phase === 'playing' && !isCountingDownRef.current) {
         if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
           e.preventDefault();
           engine.moveLeft();
@@ -165,7 +169,7 @@ export function MetroSprintView({
         }
       } else if ((phase === 'menu' || phase === 'gameover') && e.code === 'Enter') {
         e.preventDefault();
-        engine.startNewRun();
+        handleStartRun();
       }
     };
 
@@ -230,11 +234,26 @@ export function MetroSprintView({
     }
   }, [hud.phase]);
 
-  const handleStartRun = () => {
+  const handleStartRun = useCallback(() => {
     setLastRunSummary(null);
     soundFX.playLaneSwitch();
-    engineRef.current?.startNewRun();
-  };
+    startCountdown(
+      () => {
+        engineRef.current?.resumeRun();
+      },
+      {
+        onStart: () => {
+          engineRef.current?.startNewRun();
+          engineRef.current?.pauseRun();
+        },
+      },
+    );
+  }, [startCountdown]);
+
+  const handleExit = useCallback(() => {
+    cancelCountdown();
+    onExit();
+  }, [cancelCountdown, onExit]);
 
   const powerUpIcons: Record<PowerUpType, typeof Magnet> = {
     magnet: Magnet,
@@ -273,11 +292,11 @@ export function MetroSprintView({
       {/* Bright Live 3D Station Home */}
       {hud.phase === 'menu' && (
         <>
-          <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-6 sm:py-4 [@media(max-height:500px)]:py-2">
+          <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex flex-wrap items-center justify-between gap-2 safe-pt safe-px sm:px-6 sm:py-4 [@media(max-height:500px)]:py-2">
             <div className="pointer-events-auto flex items-center gap-2.5">
               <button
                 type="button"
-                onClick={onExit}
+                onClick={handleExit}
                 className="flex items-center gap-1.5 rounded-full bg-slate-950/50 hover:bg-slate-900/75 backdrop-blur-md border border-white/20 shadow-lg px-3.5 py-2 text-xs font-semibold text-white transition cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4 text-sky-300" />
@@ -375,23 +394,23 @@ export function MetroSprintView({
       {/* Live Gameplay HUD */}
       {(hud.phase === 'playing' || hud.phase === 'paused') && (
         <>
-          <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-3 sm:p-4 [@media(max-height:500px)]:p-2">
+          <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-2 safe-pt safe-px sm:p-4 [@media(max-height:500px)]:py-2">
             {/* Top-Left Pause & Live Sprint Mission Tracker */}
-            <div className="pointer-events-auto flex items-start gap-2.5">
+            <div className="pointer-events-auto flex items-start gap-2">
               <button
                 type="button"
-                onClick={() =>
-                  hud.phase === 'playing'
-                    ? engineRef.current?.pauseRun()
-                    : engineRef.current?.resumeRun()
-                }
+                onClick={() => {
+                  if (isCountingDown) return;
+                  if (hud.phase === 'playing') engineRef.current?.pauseRun();
+                  else engineRef.current?.resumeRun();
+                }}
                 aria-label="Pause game"
                 className="flex items-center justify-center w-10 h-10 rounded-full bg-slate-950/50 hover:bg-slate-900/75 backdrop-blur-md border border-white/20 shadow-lg text-white transition cursor-pointer shrink-0"
               >
                 <Pause className="w-4 h-4" />
               </button>
 
-              <div className="rounded-2xl bg-slate-950/50 backdrop-blur-md border border-white/15 shadow-lg px-3.5 py-2 min-w-[136px] sm:min-w-[178px]">
+              <div className="rounded-2xl bg-slate-950/50 backdrop-blur-md border border-white/15 shadow-lg px-3 py-2 min-w-[116px] sm:min-w-[178px]">
                 <div className="flex items-center justify-between text-[11px] font-semibold text-sky-200 tabular-nums">
                   <span className="flex items-center gap-1">
                     <Target className="w-3.5 h-3.5 text-amber-300" />
@@ -532,51 +551,30 @@ export function MetroSprintView({
         </>
       )}
 
-      {hud.phase === 'paused' && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/65 backdrop-blur-md p-3 sm:p-4">
-          <div className="w-full max-w-sm max-h-[92vh] overflow-y-auto rounded-3xl bg-slate-900/85 backdrop-blur-xl border border-white/15 shadow-2xl p-6">
-            <h2 className="text-2xl font-bold tracking-tight text-white">Run Paused</h2>
-            <p className="mt-1 text-xs font-medium text-sky-200 tabular-nums">
-              Score {hud.score.toLocaleString()} · {hud.distance} m · {hud.runCoins} Coins
-            </p>
+      <CountdownOverlay
+        step={countdownStep}
+        label="Sprint Ready"
+        accentGradient="from-sky-400 via-blue-500 to-indigo-600"
+      />
 
-            <div className="mt-5 flex flex-col gap-2.5">
-              <button
-                type="button"
-                onClick={() => engineRef.current?.resumeRun()}
-                className="flex items-center justify-center gap-2 w-full rounded-full bg-gradient-to-r from-sky-400 to-blue-600 shadow-lg shadow-sky-500/25 py-3 text-sm font-bold text-white hover:scale-[1.02] transition cursor-pointer"
-              >
-                <Play className="w-4 h-4 fill-white" />
-                Resume Run
-              </button>
-              <button
-                type="button"
-                onClick={handleStartRun}
-                className="flex items-center justify-center gap-2 w-full rounded-full bg-white/10 hover:bg-white/20 border border-white/15 py-2.5 text-sm font-semibold text-white transition cursor-pointer"
-              >
-                <RotateCcw className="w-4 h-4" />
-                Restart
-              </button>
-              <button
-                type="button"
-                onClick={() => engineRef.current?.returnToMenu()}
-                className="flex items-center justify-center gap-2 w-full rounded-full bg-white/10 hover:bg-white/20 border border-white/15 py-2.5 text-sm font-semibold text-white transition cursor-pointer"
-              >
-                <Home className="w-4 h-4 text-sky-300" />
-                Station Overview
-              </button>
-              <button
-                type="button"
-                onClick={onExit}
-                className="flex items-center justify-center gap-2 w-full rounded-full bg-white/5 hover:bg-white/10 border border-white/10 py-2.5 text-sm font-medium text-slate-300 transition cursor-pointer"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                Back to Hub
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <PauseModal
+        open={hud.phase === 'paused' && !isCountingDown}
+        title="Metro Sprint Paused"
+        stats={[
+          {label: 'Score', value: hud.score.toLocaleString()},
+          {label: 'Distance', value: `${hud.distance} m`},
+          {label: 'Coins', value: `${hud.runCoins}`},
+        ]}
+        accentGradient="from-sky-400 to-blue-600"
+        menuLabel="Station Overview"
+        onResume={() => engineRef.current?.resumeRun()}
+        onRestart={handleStartRun}
+        onMenu={() => {
+          cancelCountdown();
+          engineRef.current?.returnToMenu();
+        }}
+        onExit={handleExit}
+      />
 
       {hud.phase === 'gameover' && (
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/65 backdrop-blur-md p-3 sm:p-4">

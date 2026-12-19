@@ -3,13 +3,15 @@ import {
   Coins,
   Crosshair,
   Heart,
+  Pause,
   Play,
   RotateCcw,
   Settings,
   Shield,
   Target,
 } from 'lucide-react';
-import {useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
+import {CountdownOverlay, PauseModal, useGameCountdown} from '../components/GameOverlayControls';
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {createGltfRunnerInstance, type GltfRunnerInstance} from '../game/gltfAssets';
@@ -214,11 +216,12 @@ export function CallOfStrikeFPS({
   onExit,
 }: CallOfStrikeFPSProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
-  const [phase, setPhase] = useState<'menu' | 'playing' | 'gameover'>('menu');
+  const [phase, setPhase] = useState<'menu' | 'countdown' | 'playing' | 'paused' | 'gameover'>('menu');
   const [pointerLocked, setPointerLocked] = useState(false);
   const [hitMarker, setHitMarker] = useState<'none' | 'hit' | 'headshot'>('none');
   const [killFeed, setKillFeed] = useState<string>('');
   const [activeWeapon, setActiveWeapon] = useState<WeaponId>(selectedWeaponId);
+  const {countdownStep, startCountdown, cancelCountdown} = useGameCountdown();
 
   const weaponLevel = weaponUpgrades[activeWeapon] || 0;
   const activeWeaponDef: WeaponDefinition =
@@ -299,7 +302,66 @@ export function CallOfStrikeFPS({
   });
 
   const startTriggerRef = useRef<(() => void) | null>(null);
+  const goMatchRef = useRef<(() => void) | null>(null);
   const touchLookRef = useRef<{id: number; lastX: number; lastY: number} | null>(null);
+
+  const resetInputs = useCallback(() => {
+    const k = inputRef.current;
+    k.forward = false;
+    k.back = false;
+    k.left = false;
+    k.right = false;
+    k.sprint = false;
+    k.crouch = false;
+    k.jump = false;
+    k.fire = false;
+    k.ads = false;
+    k.reloadRequested = false;
+    k.lookDx = 0;
+    k.lookDy = 0;
+  }, []);
+
+  const handleStartWithCountdown = useCallback(() => {
+    startCountdown(
+      () => {
+        goMatchRef.current?.();
+      },
+      {
+        onStart: () => {
+          startTriggerRef.current?.();
+        },
+      },
+    );
+  }, [startCountdown]);
+
+  const handlePause = useCallback(() => {
+    if (phaseRef.current !== 'playing') return;
+    resetInputs();
+    document.exitPointerLock?.();
+    phaseRef.current = 'paused';
+    setPhase('paused');
+  }, [resetInputs]);
+
+  const handleResume = useCallback(() => {
+    if (phaseRef.current !== 'paused') return;
+    phaseRef.current = 'playing';
+    setPhase('playing');
+  }, []);
+
+  const handleReturnMenu = useCallback(() => {
+    cancelCountdown();
+    resetInputs();
+    document.exitPointerLock?.();
+    phaseRef.current = 'menu';
+    setPhase('menu');
+  }, [cancelCountdown, resetInputs]);
+
+  const handleExit = useCallback(() => {
+    cancelCountdown();
+    resetInputs();
+    document.exitPointerLock?.();
+    onExit();
+  }, [cancelCountdown, resetInputs, onExit]);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -774,11 +836,22 @@ export function CallOfStrikeFPS({
       }
 
       spawnWave(1);
+      yawPivot.position.set(px, 1.72, pz);
+      yawPivot.rotation.y = 0;
+      pitchPivot.rotation.x = 0;
+      lobbySoldierGroup.visible = false;
+      weaponRigRoot.visible = true;
+      resetInputs();
+      setPhase('countdown');
+      phaseRef.current = 'countdown';
+    };
+    const goMatch = () => {
       setPhase('playing');
       phaseRef.current = 'playing';
       renderer.domElement.requestPointerLock?.();
     };
     startTriggerRef.current = startMission;
+    goMatchRef.current = goMatch;
 
     const raycaster = new THREE.Raycaster();
     const centerNdc = new THREE.Vector2(0, 0);
@@ -829,6 +902,18 @@ export function CallOfStrikeFPS({
     // Keyboard & Pointer Events
     let dragLookActive = false;
     const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat) {
+        if (phaseRef.current === 'playing') {
+          resetInputs();
+          document.exitPointerLock?.();
+          phaseRef.current = 'paused';
+          setPhase('paused');
+        } else if (phaseRef.current === 'paused') {
+          phaseRef.current = 'playing';
+          setPhase('playing');
+        }
+        return;
+      }
       const k = inputRef.current;
       if (e.code === 'KeyW' || e.code === 'ArrowUp') k.forward = true;
       if (e.code === 'KeyS' || e.code === 'ArrowDown') k.back = true;
@@ -918,6 +1003,15 @@ export function CallOfStrikeFPS({
         pitchPivot.rotation.x = -0.14;
         camera.fov = 52;
         camera.updateProjectionMatrix();
+      } else if (phaseRef.current === 'countdown') {
+        lobbySoldierGroup.visible = false;
+        weaponRigRoot.visible = true;
+        viewModelHolders.forEach((vm, wId) => {
+          vm.root.visible = wId === weaponRef.current;
+        });
+        yawPivot.position.set(px, 1.72, pz);
+        yawPivot.rotation.y = yaw;
+        pitchPivot.rotation.x = pitch;
       } else if (phaseRef.current === 'playing') {
         lobbySoldierGroup.visible = false;
         weaponRigRoot.visible = true;
@@ -1392,23 +1486,32 @@ export function CallOfStrikeFPS({
       )}
 
       {/* Top Tactical Glassmorphic HUD */}
-      <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-2 px-3 py-2.5 sm:px-5 sm:py-3.5 [@media(max-height:500px)]:py-2">
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-2 safe-pt safe-px sm:px-5 sm:py-3.5 [@media(max-height:500px)]:py-2">
         <div className="flex flex-col items-start gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              document.exitPointerLock?.();
-              onExit();
-            }}
-            className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-slate-950/50 hover:bg-slate-900/75 backdrop-blur-md border border-white/20 shadow-lg px-3.5 py-2 text-xs font-semibold text-white transition cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4 text-emerald-300" />
-            <span>Hub</span>
-          </button>
+          <div className="pointer-events-auto flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleExit}
+              className="flex items-center gap-1.5 rounded-full bg-slate-950/50 hover:bg-slate-900/75 backdrop-blur-md border border-white/20 shadow-lg px-3 sm:px-3.5 py-2 text-xs font-semibold text-white transition cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4 text-emerald-300" />
+              <span>Hub</span>
+            </button>
+            {(phase === 'playing' || phase === 'paused') && (
+              <button
+                type="button"
+                onClick={phase === 'playing' ? handlePause : handleResume}
+                aria-label="Pause match"
+                className="flex items-center justify-center w-9 h-9 rounded-full bg-slate-950/50 hover:bg-slate-900/75 backdrop-blur-md border border-white/20 shadow-lg text-white transition cursor-pointer"
+              >
+                <Pause className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
 
           {/* Top-Left Live Tactical Radar Minimap */}
           {phase === 'playing' && (
-            <div className="relative w-20 h-20 sm:w-28 sm:h-28 [@media(max-height:500px)]:w-20 [@media(max-height:500px)]:h-20 rounded-full bg-slate-950/55 backdrop-blur-md border border-emerald-400/35 shadow-lg overflow-hidden">
+            <div className="relative w-16 h-16 sm:w-28 sm:h-28 [@media(max-height:500px)]:w-16 [@media(max-height:500px)]:h-16 rounded-full bg-slate-950/55 backdrop-blur-md border border-emerald-400/35 shadow-lg overflow-hidden">
               <svg viewBox="0 0 100 100" className="w-full h-full">
                 <polygon points="50,50 18,4 82,4" fill="rgba(52,211,153,0.18)" />
                 <circle cx="50" cy="50" r="24" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
@@ -1434,17 +1537,17 @@ export function CallOfStrikeFPS({
         </div>
 
         {phase === 'playing' && (
-          <div className="flex items-center gap-2.5 sm:gap-3 rounded-full bg-slate-950/55 backdrop-blur-md border border-white/20 shadow-lg px-4 py-2 text-xs sm:text-sm font-semibold tabular-nums">
-            <span className="text-emerald-300 font-bold">Wave {hud.wave}</span>
+          <div className="flex items-center gap-2 sm:gap-3 rounded-full bg-slate-950/55 backdrop-blur-md border border-white/20 shadow-lg px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-sm font-semibold tabular-nums whitespace-nowrap">
+            <span className="text-emerald-300 font-bold">W{hud.wave}</span>
             <span className="text-white/20">|</span>
-            <span className="text-white">{hud.enemiesLeft} Hostiles</span>
+            <span className="text-white">{hud.enemiesLeft} Left</span>
             <span className="text-white/20 hidden sm:inline">|</span>
             <span className="text-slate-200 hidden sm:inline">{hud.score.toLocaleString()} PTS</span>
           </div>
         )}
 
-        <div className="pointer-events-auto flex items-center gap-2">
-          <div className="flex items-center gap-1.5 rounded-full bg-slate-950/50 backdrop-blur-md border border-white/20 shadow-lg px-3.5 py-2 text-xs font-semibold text-amber-200 tabular-nums">
+        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+          <div className="hidden xs:flex sm:flex items-center gap-1.5 rounded-full bg-slate-950/50 backdrop-blur-md border border-white/20 shadow-lg px-3 sm:px-3.5 py-2 text-xs font-semibold text-amber-200 tabular-nums">
             <Coins className="w-3.5 h-3.5 text-amber-300" />
             <span>{coins.toLocaleString()}</span>
           </div>
@@ -1455,7 +1558,7 @@ export function CallOfStrikeFPS({
               onOpenSettings();
             }}
             aria-label="Open Controls & Sensitivity Settings"
-            className="flex items-center gap-1.5 rounded-full bg-slate-950/50 hover:bg-slate-900/75 backdrop-blur-md border border-white/20 shadow-lg px-3 py-2 text-xs font-semibold text-white transition cursor-pointer"
+            className="flex items-center gap-1.5 rounded-full bg-slate-950/50 hover:bg-slate-900/75 backdrop-blur-md border border-white/20 shadow-lg px-2.5 sm:px-3 py-2 text-xs font-semibold text-white transition cursor-pointer"
           >
             <Settings className="w-3.5 h-3.5 text-slate-200" />
             <span className="hidden sm:inline">Sens</span>
@@ -1573,18 +1676,18 @@ export function CallOfStrikeFPS({
               </button>
             </div>
 
-            <div className="w-44 sm:w-52 rounded-2xl bg-slate-950/55 backdrop-blur-md border border-white/15 shadow-lg p-3">
+            <div className="w-36 sm:w-52 rounded-2xl bg-slate-950/55 backdrop-blur-md border border-white/15 shadow-lg p-2.5 sm:p-3">
               <div className="flex items-center justify-between text-xs font-semibold tabular-nums">
-                <span className="flex items-center gap-1.5 text-emerald-300">
+                <span className="flex items-center gap-1 text-emerald-300">
                   <Heart className="w-3.5 h-3.5 text-emerald-300" />
-                  HP {hud.hp}
+                  {hud.hp}
                 </span>
                 <span className="flex items-center gap-1 text-sky-300">
                   <Shield className="w-3.5 h-3.5" />
                   {hud.armor}
                 </span>
               </div>
-              <div className="mt-2 h-1.5 w-full rounded-full bg-white/15 overflow-hidden">
+              <div className="mt-1.5 h-1.5 w-full rounded-full bg-white/15 overflow-hidden">
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-300 transition-all"
                   style={{width: `${hud.hp}%`}}
@@ -1633,7 +1736,7 @@ export function CallOfStrikeFPS({
                   onClick={() => {
                     inputRef.current.switchWeapon = w.id;
                   }}
-                  className={`rounded-full px-2.5 py-1 text-[10px] font-semibold backdrop-blur-md border transition cursor-pointer ${
+                  className={`rounded-full px-2 sm:px-2.5 py-1 text-[10px] font-semibold backdrop-blur-md border transition cursor-pointer ${
                     activeWeapon === w.id
                       ? 'bg-emerald-400/25 text-emerald-200 border-emerald-300/50'
                       : 'bg-slate-950/50 border-white/15 text-slate-300 hover:text-white'
@@ -1644,11 +1747,11 @@ export function CallOfStrikeFPS({
               ))}
             </div>
 
-            <div className="rounded-2xl bg-slate-950/55 backdrop-blur-md border border-white/15 shadow-lg px-4 py-2 text-right tabular-nums">
-              <div className="text-[10px] font-medium text-emerald-300">
+            <div className="rounded-2xl bg-slate-950/55 backdrop-blur-md border border-white/15 shadow-lg px-3.5 sm:px-4 py-1.5 sm:py-2 text-right tabular-nums">
+              <div className="text-[10px] font-medium text-emerald-300 hidden sm:block">
                 {activeWeaponDef.name} · MK {weaponLevel + 1}
               </div>
-              <div className="text-xl sm:text-2xl font-bold text-white leading-tight">
+              <div className="text-lg sm:text-2xl font-bold text-white leading-tight">
                 {hud.ammo} <span className="text-xs font-medium text-slate-400">/ {hud.reserve}</span>
               </div>
             </div>
@@ -1658,7 +1761,7 @@ export function CallOfStrikeFPS({
 
       {/* Operator Lobby + Sleek Gunsmith Loadout Strip */}
       {phase === 'menu' && (
-        <div className="pointer-events-auto fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-20 w-[94vw] max-w-4xl max-h-[80vh] overflow-y-auto rounded-3xl bg-slate-950/65 backdrop-blur-xl border border-white/15 shadow-2xl p-4 sm:p-5">
+        <div className="pointer-events-auto fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-20 w-[94vw] max-w-4xl max-h-[76dvh] overflow-y-auto rounded-3xl bg-slate-950/65 backdrop-blur-xl border border-white/15 shadow-2xl p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/10">
             <div>
               <div className="text-[11px] font-semibold text-emerald-300">
@@ -1667,14 +1770,14 @@ export function CallOfStrikeFPS({
               <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-white">
                 Strike Protocol: Outpost
               </h2>
-              <p className="text-xs text-slate-300 [@media(max-height:500px)]:hidden">
+              <p className="text-xs text-slate-300 hidden sm:block [@media(max-height:500px)]:hidden">
                 WASD Move · Mouse/Touch Aim · Left/Button Fire · Right-Click/V ADS · R Reload · Best{' '}
                 {bestScore.toLocaleString()}
               </p>
             </div>
             <button
               type="button"
-              onClick={() => startTriggerRef.current?.()}
+              onClick={handleStartWithCountdown}
               className="flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-400 via-teal-500 to-cyan-600 shadow-lg shadow-emerald-500/30 px-6 py-2.5 text-sm font-bold text-white hover:scale-[1.03] active:scale-[0.97] transition cursor-pointer"
             >
               <Play className="w-4 h-4 fill-white" />
@@ -1733,10 +1836,33 @@ export function CallOfStrikeFPS({
         </div>
       )}
 
+      <CountdownOverlay
+        step={countdownStep}
+        label="Deploying In"
+        accentGradient="from-emerald-400 via-teal-500 to-cyan-600"
+      />
+
+      <PauseModal
+        open={phase === 'paused'}
+        title="Match Paused"
+        subtitle="Outpost Base 9"
+        stats={[
+          {label: 'Wave', value: `${hud.wave}`},
+          {label: 'Elims', value: `${hud.elims}`},
+          {label: 'HP', value: `${hud.hp}`},
+        ]}
+        accentGradient="from-emerald-400 via-teal-500 to-cyan-600"
+        menuLabel="Loadout"
+        onResume={handleResume}
+        onRestart={handleStartWithCountdown}
+        onMenu={handleReturnMenu}
+        onExit={handleExit}
+      />
+
       {/* Extraction Modal */}
       {phase === 'gameover' && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/65 backdrop-blur-md p-3 sm:p-4">
-          <div className="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-3xl bg-slate-900/85 backdrop-blur-xl border border-white/15 shadow-2xl p-6">
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/65 backdrop-blur-md safe-p sm:p-4">
+          <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-3xl bg-slate-900/85 backdrop-blur-xl border border-white/15 shadow-2xl p-5 sm:p-6">
             <div className="flex items-center gap-1.5 text-emerald-300 text-xs font-semibold">
               <Target className="w-4 h-4" />
               Operation Ended
@@ -1767,7 +1893,7 @@ export function CallOfStrikeFPS({
             <div className="mt-5 flex gap-3">
               <button
                 type="button"
-                onClick={() => startTriggerRef.current?.()}
+                onClick={handleStartWithCountdown}
                 className="flex-1 flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-emerald-400 via-teal-500 to-cyan-600 shadow-lg shadow-emerald-500/25 py-3 text-sm font-bold text-white hover:scale-[1.02] transition cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
@@ -1775,7 +1901,7 @@ export function CallOfStrikeFPS({
               </button>
               <button
                 type="button"
-                onClick={() => setPhase('menu')}
+                onClick={handleReturnMenu}
                 className="flex-1 flex items-center justify-center gap-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 py-3 text-sm font-semibold text-white transition cursor-pointer"
               >
                 <Crosshair className="w-4 h-4 text-emerald-300" />

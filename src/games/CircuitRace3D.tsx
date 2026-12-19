@@ -4,11 +4,13 @@ import {
   Flag,
   Flame,
   MapPin,
+  Pause,
   Play,
   RotateCcw,
   Trophy,
 } from 'lucide-react';
-import {useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
+import {CountdownOverlay, PauseModal, useGameCountdown} from '../components/GameOverlayControls';
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {
@@ -187,8 +189,10 @@ export function CircuitRace3D({
   onExit,
 }: CircuitRace3DProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
-  const [phase, setPhase] = useState<'menu' | 'playing' | 'finished'>('menu');
+  const [phase, setPhase] = useState<'menu' | 'countdown' | 'playing' | 'paused' | 'finished'>('menu');
   const [locationId, setLocationId] = useState<TrackLocationId>('barcelona');
+  const phaseRef = useRef<'menu' | 'countdown' | 'playing' | 'paused' | 'finished'>('menu');
+  const {countdownStep, startCountdown, cancelCountdown} = useGameCountdown();
   const [hud, setHud] = useState<{
     speedKmh: number;
     lap: number;
@@ -219,10 +223,15 @@ export function CircuitRace3D({
 
   const keysRef = useRef({left: false, right: false, boost: false, brake: false});
   const startTriggerRef = useRef<(() => void) | null>(null);
+  const goRaceRef = useRef<(() => void) | null>(null);
   const onFinishRunRef = useRef(onFinishRun);
   onFinishRunRef.current = onFinishRun;
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+
+  useEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
   const activeCarStyle = CAR_STYLES.find((c) => c.id === selectedCarId) || CAR_STYLES[0];
   const activeLocation =
     TRACK_LOCATIONS.find((l) => l.id === locationId) || TRACK_LOCATIONS[2];
@@ -735,7 +744,6 @@ export function CircuitRace3D({
       return r;
     });
 
-    let running = false;
     let playerS = 14;
     let playerLat = 1.6;
     let playerSpeed = 0;
@@ -749,21 +757,43 @@ export function CircuitRace3D({
     const resetRace = () => {
       playerS = 14;
       playerLat = 2.0;
-      playerSpeed = 24;
+      playerSpeed = 0;
       nitro = 100;
       totalDistance = 0;
       raceElapsed = 0;
       introTimer = 1.8;
       driftAngle = 0;
+      keysRef.current = {left: false, right: false, boost: false, brake: false};
       rivals.forEach((r, idx) => {
         r.s = 22 + idx * 6;
         r.laneOffset = rivalConfigs[idx].offset;
       });
-      running = true;
-      setPhase('playing');
+      setHud({
+        speedKmh: 0,
+        lap: 1,
+        position: 4,
+        score: 0,
+        nitro: 100,
+        nitroActive: false,
+        lapTimeSec: 0,
+        earnedCoins: 0,
+        won: false,
+        introBanner: false,
+        playerDot: worldToMiniMap(playerContainer.position.x, playerContainer.position.z),
+        rivalDots: rivals.map((r) => worldToMiniMap(r.mesh.position.x, r.mesh.position.z)),
+      });
+      phaseRef.current = 'countdown';
+      setPhase('countdown');
       soundFX.playLaneSwitch();
     };
+    const goRace = () => {
+      playerSpeed = 24;
+      phaseRef.current = 'playing';
+      setPhase('playing');
+      soundFX.playCarRev();
+    };
     startTriggerRef.current = resetRace;
+    goRaceRef.current = goRace;
 
     const syncVehicles = (dt: number) => {
       const pSample = sampleOvalTrack(playerS);
@@ -772,11 +802,12 @@ export function CircuitRace3D({
       const yaw = Math.atan2(-pSample.tangent.x, -pSample.tangent.z);
       playerContainer.rotation.set(0, yaw + driftAngle, 0);
 
+      const isPlayingNow = phaseRef.current === 'playing';
       const activeRig = playerGltf || fallbackPlayerRig;
       for (const w of activeRig.wheels) {
         w.rotation.x -= playerSpeed * dt * 0.42;
       }
-      const boostActiveNow = running && keysRef.current.boost && nitro > 2;
+      const boostActiveNow = isPlayingNow && keysRef.current.boost && nitro > 2;
       activeRig.nitroFlames.visible = boostActiveNow;
       if (boostActiveNow) {
         activeRig.nitroFlames.scale.z = 0.92 + Math.sin(performance.now() * 0.045) * 0.34;
@@ -827,7 +858,7 @@ export function CircuitRace3D({
 
       const camBack = pSample.tangent.clone().multiplyScalar(-9.8);
       const camTarget = pPos.clone().add(camBack).add(new THREE.Vector3(0, 4.1, 0));
-      camera.position.lerp(camTarget, running ? 0.16 : 0.08);
+      camera.position.lerp(camTarget, isPlayingNow ? 0.16 : 0.1);
       const lookPoint = pPos
         .clone()
         .addScaledVector(pSample.tangent, 12)
@@ -852,7 +883,7 @@ export function CircuitRace3D({
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
 
-      if (running) {
+      if (phaseRef.current === 'playing') {
         raceElapsed += dt;
         if (introTimer > 0) introTimer = Math.max(0, introTimer - dt);
 
@@ -911,7 +942,7 @@ export function CircuitRace3D({
         const rDots = rivals.map((r) => worldToMiniMap(r.mesh.position.x, r.mesh.position.z));
 
         if (totalDistance >= LAP_LENGTH * TOTAL_LAPS) {
-          running = false;
+          phaseRef.current = 'finished';
           const won = rank === 1;
           const finishBonus = (5 - rank) * 400;
           const finalScore = Math.round(
@@ -955,12 +986,14 @@ export function CircuitRace3D({
             });
           }
         }
-      } else {
+      } else if (phaseRef.current === 'menu') {
         playerS += 6 * dt;
         for (const r of rivals) r.s += 6 * dt;
       }
 
-      syncVehicles(dt);
+      if (phaseRef.current !== 'paused') {
+        syncVehicles(phaseRef.current === 'countdown' ? 0 : dt);
+      }
       renderer.render(scene, camera);
     };
 
@@ -984,8 +1017,51 @@ export function CircuitRace3D({
     };
   }, [activeCarStyle, settings.graphicsQuality, settings.fov, locationId]);
 
+  const handleStartWithCountdown = useCallback(() => {
+    startCountdown(
+      () => {
+        goRaceRef.current?.();
+      },
+      {
+        onStart: () => {
+          startTriggerRef.current?.();
+        },
+      },
+    );
+  }, [startCountdown]);
+
+  const handlePause = useCallback(() => {
+    if (phaseRef.current !== 'playing') return;
+    keysRef.current = {left: false, right: false, boost: false, brake: false};
+    phaseRef.current = 'paused';
+    setPhase('paused');
+  }, []);
+
+  const handleResume = useCallback(() => {
+    if (phaseRef.current !== 'paused') return;
+    phaseRef.current = 'playing';
+    setPhase('playing');
+  }, []);
+
+  const handleReturnMenu = useCallback(() => {
+    cancelCountdown();
+    keysRef.current = {left: false, right: false, boost: false, brake: false};
+    phaseRef.current = 'menu';
+    setPhase('menu');
+  }, [cancelCountdown]);
+
+  const handleExit = useCallback(() => {
+    cancelCountdown();
+    onExit();
+  }, [cancelCountdown, onExit]);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat) {
+        if (phaseRef.current === 'playing') handlePause();
+        else if (phaseRef.current === 'paused') handleResume();
+        return;
+      }
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') keysRef.current.left = true;
       if (e.code === 'ArrowRight' || e.code === 'KeyD') keysRef.current.right = true;
       if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ArrowUp' || e.code === 'KeyW') {
@@ -1007,7 +1083,7 @@ export function CircuitRace3D({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, []);
+  }, [handlePause, handleResume]);
 
   const speedPct = Math.min(1, Math.max(0, hud.speedKmh / 360));
   const arcLen = 172;
@@ -1018,20 +1094,32 @@ export function CircuitRace3D({
       <div ref={mountRef} className="absolute inset-0 w-full h-full" />
 
       {/* Top Sleek Glassmorphic HUD */}
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-3 sm:p-5">
-        <div className="pointer-events-auto flex flex-col items-start gap-2.5">
-          <button
-            type="button"
-            onClick={onExit}
-            className="flex items-center gap-1.5 rounded-full bg-slate-950/45 hover:bg-slate-900/70 backdrop-blur-md border border-white/25 px-4 py-2 text-xs font-semibold text-white shadow-lg transition cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Hub</span>
-          </button>
+      <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-2 safe-pt safe-px sm:p-5 [@media(max-height:500px)]:py-2">
+        <div className="pointer-events-auto flex flex-col items-start gap-2">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleExit}
+              className="flex items-center gap-1.5 rounded-full bg-slate-950/45 hover:bg-slate-900/70 backdrop-blur-md border border-white/25 px-3 sm:px-4 py-2 text-xs font-semibold text-white shadow-lg transition cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span className="hidden xs:inline sm:inline">Hub</span>
+            </button>
+            {(phase === 'playing' || phase === 'paused') && (
+              <button
+                type="button"
+                onClick={phase === 'playing' ? handlePause : handleResume}
+                aria-label="Pause race"
+                className="flex items-center justify-center w-9 h-9 rounded-full bg-slate-950/45 hover:bg-slate-900/70 backdrop-blur-md border border-white/25 text-white shadow-lg transition cursor-pointer"
+              >
+                <Pause className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
 
           {/* Top-Left Live Oval Circuit Minimap */}
           {phase === 'playing' && (
-            <div className="w-28 h-20 sm:w-36 sm:h-24 rounded-2xl bg-slate-950/48 backdrop-blur-md border border-white/20 shadow-xl overflow-hidden p-2">
+            <div className="w-24 h-16 sm:w-36 sm:h-24 [@media(max-height:500px)]:w-20 [@media(max-height:500px)]:h-14 rounded-2xl bg-slate-950/48 backdrop-blur-md border border-white/20 shadow-xl overflow-hidden p-1.5 sm:p-2">
               <svg viewBox="0 0 120 76" className="w-full h-full">
                 <rect
                   x="16"
@@ -1061,8 +1149,8 @@ export function CircuitRace3D({
 
         {/* Center Curved Speedometer Arc */}
         {phase === 'playing' && (
-          <div className="relative flex flex-col items-center">
-            <div className="relative w-36 sm:w-48 h-16 sm:h-20 flex flex-col items-center justify-end pb-1">
+          <div className="relative flex flex-col items-center shrink-0">
+            <div className="relative w-28 sm:w-48 h-12 sm:h-20 [@media(max-height:500px)]:w-32 [@media(max-height:500px)]:h-12 flex flex-col items-center justify-end pb-0.5 sm:pb-1">
               <svg viewBox="0 0 180 76" className="absolute inset-0 w-full h-full overflow-visible">
                 <path
                   d="M 18 64 A 82 82 0 0 1 162 64"
@@ -1128,14 +1216,14 @@ export function CircuitRace3D({
 
       {/* Sleek Glassmorphic Touch Controls */}
       {phase === 'playing' && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-end justify-between gap-2 p-4 sm:p-6">
-          <div className="pointer-events-auto flex items-center gap-2.5">
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-end justify-between gap-2 safe-px safe-pb sm:p-6 [@media(max-height:500px)]:py-2.5">
+          <div className="pointer-events-auto flex items-center gap-2 sm:gap-2.5">
             <button
               type="button"
               onPointerDown={() => (keysRef.current.left = true)}
               onPointerUp={() => (keysRef.current.left = false)}
               onPointerLeave={() => (keysRef.current.left = false)}
-              className="w-14 h-14 rounded-full bg-slate-950/48 hover:bg-slate-900/70 backdrop-blur-md border border-white/25 shadow-lg text-lg font-bold text-white active:scale-95 transition cursor-pointer"
+              className="w-12 h-12 sm:w-14 sm:h-14 [@media(max-height:500px)]:w-11 [@media(max-height:500px)]:h-11 rounded-full bg-slate-950/48 hover:bg-slate-900/70 backdrop-blur-md border border-white/25 shadow-lg text-lg font-bold text-white active:scale-95 transition cursor-pointer"
             >
               ◀
             </button>
@@ -1144,7 +1232,7 @@ export function CircuitRace3D({
               onPointerDown={() => (keysRef.current.right = true)}
               onPointerUp={() => (keysRef.current.right = false)}
               onPointerLeave={() => (keysRef.current.right = false)}
-              className="w-14 h-14 rounded-full bg-slate-950/48 hover:bg-slate-900/70 backdrop-blur-md border border-white/25 shadow-lg text-lg font-bold text-white active:scale-95 transition cursor-pointer"
+              className="w-12 h-12 sm:w-14 sm:h-14 [@media(max-height:500px)]:w-11 [@media(max-height:500px)]:h-11 rounded-full bg-slate-950/48 hover:bg-slate-900/70 backdrop-blur-md border border-white/25 shadow-lg text-lg font-bold text-white active:scale-95 transition cursor-pointer"
             >
               ▶
             </button>
@@ -1155,7 +1243,7 @@ export function CircuitRace3D({
             onPointerDown={() => (keysRef.current.boost = true)}
             onPointerUp={() => (keysRef.current.boost = false)}
             onPointerLeave={() => (keysRef.current.boost = false)}
-            className={`pointer-events-auto flex items-center gap-2 rounded-full px-6 h-14 font-bold text-sm tracking-wide shadow-xl transition active:scale-95 cursor-pointer ${
+            className={`pointer-events-auto flex items-center gap-2 rounded-full px-5 sm:px-6 h-12 sm:h-14 [@media(max-height:500px)]:h-11 font-bold text-xs sm:text-sm tracking-wide shadow-xl transition active:scale-95 cursor-pointer ${
               hud.nitroActive
                 ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-orange-500/35'
                 : 'bg-gradient-to-r from-cyan-400 to-blue-600 text-white shadow-sky-500/35'
@@ -1169,8 +1257,8 @@ export function CircuitRace3D({
 
       {/* Pre-Race Sleek Glassmorphic Garage & Circuit Selector */}
       {phase === 'menu' && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/35 backdrop-blur-sm p-3 sm:p-5">
-          <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl bg-slate-900/78 backdrop-blur-xl border border-white/20 shadow-[0_24px_80px_rgba(2,6,23,0.55)] p-5 sm:p-6">
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/35 backdrop-blur-sm safe-p sm:p-5">
+          <div className="w-full max-w-2xl max-h-[92dvh] flex flex-col rounded-3xl bg-slate-900/78 backdrop-blur-xl border border-white/20 shadow-[0_24px_80px_rgba(2,6,23,0.55)] p-4 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
               <div>
                 <div className="text-[11px] font-semibold text-sky-300">
@@ -1250,7 +1338,7 @@ export function CircuitRace3D({
               </div>
               <button
                 type="button"
-                onClick={() => startTriggerRef.current?.()}
+                onClick={handleStartWithCountdown}
                 className="flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan-400 via-sky-500 to-blue-600 px-7 py-3 text-sm font-bold text-white shadow-lg shadow-sky-500/30 hover:scale-[1.03] active:scale-[0.97] transition cursor-pointer ml-auto"
               >
                 <Play className="w-4 h-4 fill-current" />
@@ -1261,10 +1349,33 @@ export function CircuitRace3D({
         </div>
       )}
 
+      <CountdownOverlay
+        step={countdownStep}
+        label="Lights Out In"
+        accentGradient="from-cyan-400 via-sky-500 to-blue-600"
+      />
+
+      <PauseModal
+        open={phase === 'paused'}
+        title="Race Paused"
+        subtitle={`${activeLocation.name} GP`}
+        stats={[
+          {label: 'Lap', value: `${hud.lap}/${TOTAL_LAPS}`},
+          {label: 'Position', value: `P${hud.position}/4`},
+          {label: 'Speed', value: `${hud.speedKmh} km/h`},
+        ]}
+        accentGradient="from-cyan-400 to-blue-600"
+        menuLabel="Track & Garage"
+        onResume={handleResume}
+        onRestart={handleStartWithCountdown}
+        onMenu={handleReturnMenu}
+        onExit={handleExit}
+      />
+
       {/* Podium Finish Overlay */}
       {phase === 'finished' && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/55 backdrop-blur-md p-4">
-          <div className="w-full max-w-md rounded-3xl bg-slate-900/85 backdrop-blur-xl border border-white/20 shadow-2xl p-6 text-white">
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/55 backdrop-blur-md safe-p sm:p-4">
+          <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-3xl bg-slate-900/85 backdrop-blur-xl border border-white/20 shadow-2xl p-5 sm:p-6 text-white">
             <div className="text-xs font-semibold text-amber-300">Checkered Flag</div>
             <h2 className="mt-1 text-2xl font-extrabold tracking-tight">
               Finished P{hud.position}/4 {hud.won ? '— Winner!' : ''}
@@ -1288,7 +1399,7 @@ export function CircuitRace3D({
             <div className="mt-5 flex gap-3">
               <button
                 type="button"
-                onClick={() => startTriggerRef.current?.()}
+                onClick={handleStartWithCountdown}
                 className="flex-1 flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-cyan-400 to-blue-600 py-3 text-sm font-bold text-white shadow-lg shadow-sky-500/25 hover:scale-[1.02] transition cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
@@ -1296,7 +1407,7 @@ export function CircuitRace3D({
               </button>
               <button
                 type="button"
-                onClick={onExit}
+                onClick={handleExit}
                 className="flex-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 py-3 text-sm font-semibold text-white transition cursor-pointer"
               >
                 Hub

@@ -58,15 +58,15 @@ export const MissionsModal: React.FC<MissionsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center safe-p sm:p-4 bg-slate-950/55 backdrop-blur-md"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl bg-slate-900/78 backdrop-blur-xl border border-white/15 shadow-[0_24px_80px_rgba(2,6,23,0.55)] overflow-hidden text-white"
+        className="w-full max-w-2xl max-h-[94dvh] sm:max-h-[90dvh] flex flex-col rounded-3xl bg-slate-900/78 backdrop-blur-xl border border-white/15 shadow-[0_24px_80px_rgba(2,6,23,0.55)] overflow-hidden text-white"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-6 py-5 border-b border-white/10 flex items-center justify-between gap-4 bg-gradient-to-r from-sky-500/15 via-transparent to-amber-500/10">
+        <div className="px-4 py-3.5 sm:px-6 sm:py-5 border-b border-white/10 flex items-center justify-between gap-3 bg-gradient-to-r from-sky-500/15 via-transparent to-amber-500/10 shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center shadow-lg shadow-sky-500/25">
               <Target className="w-5 h-5 text-white" />
@@ -96,7 +96,7 @@ export const MissionsModal: React.FC<MissionsModalProps> = ({
         </div>
 
         {/* Daily All-Complete Bonus Banner */}
-        <div className="mx-6 mt-5 p-4 rounded-2xl bg-gradient-to-r from-amber-500/18 via-orange-500/12 to-sky-500/15 border border-amber-300/25 flex items-center justify-between gap-4">
+        <div className="mx-4 sm:mx-6 mt-3.5 sm:mt-5 p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-amber-500/18 via-orange-500/12 to-sky-500/15 border border-amber-300/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-300/30 flex items-center justify-center shrink-0">
               <Gift className="w-5 h-5 text-amber-300" />
@@ -136,7 +136,7 @@ export const MissionsModal: React.FC<MissionsModalProps> = ({
         </div>
 
         {/* Mission List */}
-        <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3">
+        <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-3.5 sm:py-4 space-y-2.5 sm:space-y-3">
           {missions.map((m) => {
             const current = Math.min(m.target, daily.stats[m.metric] || 0);
             const pct = Math.min(100, (current / m.target) * 100);
@@ -206,7 +206,7 @@ export const MissionsModal: React.FC<MissionsModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 border-t border-white/10 flex items-center justify-between text-xs text-slate-300 bg-slate-950/35">
+        <div className="px-4 sm:px-6 py-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300 bg-slate-950/35 shrink-0">
           <span>Progress updates automatically after every run.</span>
           <span className="inline-flex items-center gap-1.5 font-semibold text-amber-300 tabular-nums">
             <Coins className="w-3.5 h-3.5" />

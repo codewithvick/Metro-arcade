@@ -29,14 +29,14 @@ export function StoryCodexModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center safe-p sm:p-4 bg-slate-950/55 backdrop-blur-md"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-3xl bg-slate-900/80 backdrop-blur-xl border border-white/15 shadow-[0_24px_80px_rgba(2,6,23,0.55)] overflow-hidden text-white"
+        className="w-full max-w-4xl max-h-[94dvh] sm:max-h-[90dvh] flex flex-col rounded-3xl bg-slate-900/80 backdrop-blur-xl border border-white/15 shadow-[0_24px_80px_rgba(2,6,23,0.55)] overflow-hidden text-white"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-6 py-5 border-b border-white/10 flex items-center justify-between gap-4 bg-gradient-to-r from-indigo-500/15 via-transparent to-sky-500/15">
+        <div className="px-4 py-3.5 sm:px-6 sm:py-5 border-b border-white/10 flex items-center justify-between gap-3 bg-gradient-to-r from-indigo-500/15 via-transparent to-sky-500/15 shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-400 to-sky-500 flex items-center justify-center shadow-lg shadow-indigo-500/25">
               <BookOpen className="w-5 h-5 text-white" />
@@ -59,7 +59,7 @@ export function StoryCodexModal({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6 grid grid-cols-1 md:grid-cols-12 gap-5">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5">
           {/* Chapter List */}
           <div className="md:col-span-5 space-y-2.5">
             {STORY_CHAPTERS.map((ch) => {

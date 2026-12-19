@@ -3,12 +3,14 @@ import {
   Coins,
   Flame,
   MapPin,
+  Pause,
   Play,
   RotateCcw,
   Shield,
   Trophy,
 } from 'lucide-react';
-import {useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
+import {CountdownOverlay, PauseModal, useGameCountdown} from '../components/GameOverlayControls';
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {
@@ -249,8 +251,9 @@ export function ApexNitro8({
   onExit,
 }: ApexNitro8Props) {
   const mountRef = useRef<HTMLDivElement | null>(null);
-  const [phase, setPhase] = useState<'menu' | 'playing' | 'gameover'>('menu');
+  const [phase, setPhase] = useState<'menu' | 'countdown' | 'playing' | 'paused' | 'gameover'>('menu');
   const [locationId, setLocationId] = useState<TrackLocationId>('barcelona');
+  const {countdownStep, startCountdown, cancelCountdown} = useGameCountdown();
   const [hud, setHud] = useState<{
     kmh: number;
     nitro: number;
@@ -284,10 +287,11 @@ export function ApexNitro8({
   });
 
   const keysRef = useRef({left: false, right: false, nitro: false, brake: false});
-  const phaseRef = useRef<'menu' | 'playing' | 'gameover'>('menu');
+  const phaseRef = useRef<'menu' | 'countdown' | 'playing' | 'paused' | 'gameover'>('menu');
   const selectedCarRef = useRef(selectedCarId);
   const settingsRef = useRef(settings);
   const startTriggerRef = useRef<(() => void) | null>(null);
+  const goRunRef = useRef<(() => void) | null>(null);
   const rebuildCarRef = useRef<(() => void) | null>(null);
 
   const activeLocation =
@@ -306,8 +310,51 @@ export function ApexNitro8({
     settingsRef.current = settings;
   }, [settings]);
 
+  const handleStartWithCountdown = useCallback(() => {
+    startCountdown(
+      () => {
+        goRunRef.current?.();
+      },
+      {
+        onStart: () => {
+          startTriggerRef.current?.();
+        },
+      },
+    );
+  }, [startCountdown]);
+
+  const handlePause = useCallback(() => {
+    if (phaseRef.current !== 'playing') return;
+    keysRef.current = {left: false, right: false, nitro: false, brake: false};
+    phaseRef.current = 'paused';
+    setPhase('paused');
+  }, []);
+
+  const handleResume = useCallback(() => {
+    if (phaseRef.current !== 'paused') return;
+    phaseRef.current = 'playing';
+    setPhase('playing');
+  }, []);
+
+  const handleReturnMenu = useCallback(() => {
+    cancelCountdown();
+    keysRef.current = {left: false, right: false, nitro: false, brake: false};
+    phaseRef.current = 'menu';
+    setPhase('menu');
+  }, [cancelCountdown]);
+
+  const handleExit = useCallback(() => {
+    cancelCountdown();
+    onExit();
+  }, [cancelCountdown, onExit]);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat) {
+        if (phaseRef.current === 'playing') handlePause();
+        else if (phaseRef.current === 'paused') handleResume();
+        return;
+      }
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') keysRef.current.left = true;
       if (e.code === 'ArrowRight' || e.code === 'KeyD') keysRef.current.right = true;
       if (
@@ -341,7 +388,7 @@ export function ApexNitro8({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, []);
+  }, [handlePause, handleResume]);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -962,11 +1009,35 @@ export function ApexNitro8({
       nextSpawnZ = -48;
       eventText = '';
       introTimer = 2.0;
+      keysRef.current = {left: false, right: false, nitro: false, brake: false};
       while (nextSpawnZ > -175) spawnWave();
+      setHud({
+        kmh: 0,
+        nitro: 100,
+        boosting: false,
+        shields,
+        score: 0,
+        distance: 0,
+        runCoins: 0,
+        takedowns: 0,
+        stunts: 0,
+        roadLabel: 'WEST EXPRESS',
+        eventText: '',
+        introBanner: false,
+        playerNormX: THREE.MathUtils.clamp(((playerX + 11.4) / 22.8) * 100, 8, 92),
+        trafficBlips: [],
+      });
+      phaseRef.current = 'countdown';
+      setPhase('countdown');
+      soundFX.playLaneSwitch();
+    };
+    const goRun = () => {
+      phaseRef.current = 'playing';
       setPhase('playing');
       soundFX.playCarRev();
     };
     startTriggerRef.current = startRun;
+    goRunRef.current = goRun;
 
     const clock = new THREE.Clock();
     let frameId = 0;
@@ -1004,6 +1075,16 @@ export function ApexNitro8({
         camera.fov = 52;
         camera.updateProjectionMatrix();
         camera.lookAt(-ROAD_CENTER_OFFSET, 0.85, 0);
+      } else if (phaseRef.current === 'countdown' && playerCar) {
+        playerCar.root.position.set(playerX, 0, 0);
+        playerCar.root.rotation.set(0, 0, 0);
+        playerCar.root.visible = true;
+        playerCar.nitroFlames.visible = true;
+        playerCar.nitroFlames.scale.z = 0.48 + Math.sin(elapsed * 26) * 0.14;
+        camera.position.set(playerX * 0.86, 3.35, 7.2);
+        camera.fov = settingsRef.current.fov || 75;
+        camera.updateProjectionMatrix();
+        camera.lookAt(playerX * 0.65, 0.95, -14);
       } else if (phaseRef.current === 'playing' && playerCar) {
         const k = keysRef.current;
         const isTank = selectedCarRef.current === 'cobalt-tank';
@@ -1364,17 +1445,28 @@ export function ApexNitro8({
       <div ref={mountRef} className="absolute inset-0 w-full h-full" />
 
       {/* Top Glassmorphic HUD: Left Hub + Twin-Road Radar, Center Speedometer Arc, Right Score & Shields */}
-      <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-2 px-3 py-2.5 sm:px-5 sm:py-3.5 [@media(max-height:500px)]:py-2">
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-2 safe-pt safe-px sm:px-5 sm:py-3.5 [@media(max-height:500px)]:py-2">
         <div className="flex flex-col items-start gap-2">
-          <button
-            type="button"
-            onClick={onExit}
-            className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-slate-950/50 hover:bg-slate-900/75 backdrop-blur-md border border-white/20 shadow-lg px-3.5 py-2 text-xs font-semibold text-white transition cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4 text-amber-300" />
-            <span className="hidden sm:inline">Hub</span>
-            <span className="sm:hidden">Hub</span>
-          </button>
+          <div className="pointer-events-auto flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleExit}
+              className="flex items-center gap-1.5 rounded-full bg-slate-950/50 hover:bg-slate-900/75 backdrop-blur-md border border-white/20 shadow-lg px-3 sm:px-3.5 py-2 text-xs font-semibold text-white transition cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4 text-amber-300" />
+              <span>Hub</span>
+            </button>
+            {(phase === 'playing' || phase === 'paused') && (
+              <button
+                type="button"
+                onClick={phase === 'playing' ? handlePause : handleResume}
+                aria-label="Pause game"
+                className="flex items-center justify-center w-9 h-9 rounded-full bg-slate-950/50 hover:bg-slate-900/75 backdrop-blur-md border border-white/20 shadow-lg text-white transition cursor-pointer"
+              >
+                <Pause className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
 
           {phase === 'playing' && (
             <div className="w-20 h-24 sm:w-28 sm:h-32 [@media(max-height:500px)]:w-20 [@media(max-height:500px)]:h-20 rounded-2xl bg-slate-950/50 backdrop-blur-md border border-white/15 shadow-lg overflow-hidden p-1">
@@ -1468,13 +1560,13 @@ export function ApexNitro8({
       {/* Sleek Touch Steering & Nitro Controls */}
       {phase === 'playing' && (
         <>
-          <div className="pointer-events-auto fixed bottom-3 left-3 sm:bottom-6 sm:left-6 z-20 flex items-center gap-2">
+          <div className="pointer-events-auto fixed bottom-0 left-0 safe-pb safe-px sm:bottom-6 sm:left-6 z-20 flex items-center gap-2">
             <button
               type="button"
               onPointerDown={() => (keysRef.current.left = true)}
               onPointerUp={() => (keysRef.current.left = false)}
               onPointerLeave={() => (keysRef.current.left = false)}
-              className="w-14 h-12 sm:h-14 [@media(max-height:500px)]:w-12 [@media(max-height:500px)]:h-11 rounded-full bg-slate-950/55 hover:bg-slate-900/75 active:bg-amber-400/90 active:text-slate-950 backdrop-blur-md border border-white/20 shadow-lg text-lg font-bold text-white transition cursor-pointer"
+              className="w-12 h-12 sm:w-14 sm:h-14 [@media(max-height:500px)]:w-11 [@media(max-height:500px)]:h-11 rounded-full bg-slate-950/55 hover:bg-slate-900/75 active:bg-amber-400/90 active:text-slate-950 backdrop-blur-md border border-white/20 shadow-lg text-lg font-bold text-white transition cursor-pointer"
             >
               ◀
             </button>
@@ -1483,13 +1575,13 @@ export function ApexNitro8({
               onPointerDown={() => (keysRef.current.right = true)}
               onPointerUp={() => (keysRef.current.right = false)}
               onPointerLeave={() => (keysRef.current.right = false)}
-              className="w-14 h-12 sm:h-14 [@media(max-height:500px)]:w-12 [@media(max-height:500px)]:h-11 rounded-full bg-slate-950/55 hover:bg-slate-900/75 active:bg-amber-400/90 active:text-slate-950 backdrop-blur-md border border-white/20 shadow-lg text-lg font-bold text-white transition cursor-pointer"
+              className="w-12 h-12 sm:w-14 sm:h-14 [@media(max-height:500px)]:w-11 [@media(max-height:500px)]:h-11 rounded-full bg-slate-950/55 hover:bg-slate-900/75 active:bg-amber-400/90 active:text-slate-950 backdrop-blur-md border border-white/20 shadow-lg text-lg font-bold text-white transition cursor-pointer"
             >
               ▶
             </button>
           </div>
 
-          <div className="pointer-events-auto fixed bottom-3 right-3 sm:bottom-6 sm:right-6 z-20 flex items-center gap-2">
+          <div className="pointer-events-auto fixed bottom-0 right-0 safe-pb safe-px sm:bottom-6 sm:right-6 z-20 flex items-center gap-2">
             <button
               type="button"
               onPointerDown={() => (keysRef.current.nitro = true)}
@@ -1510,7 +1602,7 @@ export function ApexNitro8({
 
       {/* Pre-Race Garage & Twin-Highway Biome Selector */}
       {phase === 'menu' && (
-        <div className="pointer-events-auto fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-20 w-[94vw] max-w-4xl max-h-[64vh] [@media(max-height:500px)]:max-h-[78vh] flex flex-col rounded-3xl bg-slate-950/65 backdrop-blur-xl border border-white/15 shadow-2xl p-4 sm:p-5">
+        <div className="pointer-events-auto fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-20 w-[94vw] max-w-4xl max-h-[68dvh] [@media(max-height:500px)]:max-h-[78dvh] flex flex-col rounded-3xl bg-slate-950/65 backdrop-blur-xl border border-white/15 shadow-2xl p-3.5 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-white/10 shrink-0">
             <div>
               <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white">
@@ -1522,7 +1614,7 @@ export function ApexNitro8({
             </div>
             <button
               type="button"
-              onClick={() => startTriggerRef.current?.()}
+              onClick={handleStartWithCountdown}
               className="flex items-center gap-2 rounded-full bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 shadow-lg shadow-orange-500/30 px-6 py-2.5 text-xs sm:text-sm font-bold text-white hover:scale-[1.03] active:scale-[0.97] transition cursor-pointer"
             >
               <Play className="w-4 h-4 fill-white" />
@@ -1602,10 +1694,33 @@ export function ApexNitro8({
         </div>
       )}
 
+      <CountdownOverlay
+        step={countdownStep}
+        label="Launch In"
+        accentGradient="from-amber-400 via-orange-500 to-rose-500"
+      />
+
+      <PauseModal
+        open={phase === 'paused'}
+        title="Race Paused"
+        subtitle={`${activeLocation.name} Highway`}
+        stats={[
+          {label: 'Score', value: hud.score.toLocaleString()},
+          {label: 'Takedowns', value: `${hud.takedowns}`},
+          {label: 'Speed', value: `${hud.kmh} km/h`},
+        ]}
+        accentGradient="from-amber-400 via-orange-500 to-rose-500"
+        menuLabel="Garage"
+        onResume={handleResume}
+        onRestart={handleStartWithCountdown}
+        onMenu={handleReturnMenu}
+        onExit={handleExit}
+      />
+
       {/* Sleek Finish Modal */}
       {phase === 'gameover' && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/65 backdrop-blur-md p-4">
-          <div className="w-full max-w-md rounded-3xl bg-slate-900/85 backdrop-blur-xl border border-white/15 shadow-2xl p-6">
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/65 backdrop-blur-md safe-p sm:p-4">
+          <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-3xl bg-slate-900/85 backdrop-blur-xl border border-white/15 shadow-2xl p-5 sm:p-6">
             <h2 className="text-2xl font-bold tracking-tight text-white">Race Finished</h2>
             <div className="mt-4 grid grid-cols-3 gap-3 rounded-2xl bg-white/[0.06] border border-white/10 p-4">
               <div>
@@ -1630,7 +1745,7 @@ export function ApexNitro8({
             <div className="mt-5 flex gap-3">
               <button
                 type="button"
-                onClick={() => startTriggerRef.current?.()}
+                onClick={handleStartWithCountdown}
                 className="flex-1 flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 shadow-lg shadow-orange-500/25 py-3 text-sm font-bold text-white hover:scale-[1.02] transition cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
@@ -1638,7 +1753,7 @@ export function ApexNitro8({
               </button>
               <button
                 type="button"
-                onClick={() => setPhase('menu')}
+                onClick={handleReturnMenu}
                 className="flex-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 py-3 text-sm font-semibold text-white transition cursor-pointer"
               >
                 Garage

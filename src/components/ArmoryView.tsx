@@ -390,8 +390,8 @@ export function ArmoryView({
   return (
     <div className="w-full h-full flex flex-col overflow-hidden bg-gradient-to-br from-slate-900 via-slate-900 to-sky-950 text-white font-sans">
       {/* Sleek Glassmorphic Header */}
-      <header className="shrink-0 z-20 bg-slate-950/55 backdrop-blur-md border-b border-white/10 px-4 sm:px-6 py-3">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
+      <header className="shrink-0 z-20 bg-slate-950/55 backdrop-blur-md border-b border-white/10 safe-pt safe-px sm:px-6 sm:py-3 [@media(max-height:520px)]:py-2">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -429,9 +429,9 @@ export function ArmoryView({
       </header>
 
       {/* Main Responsive Split Grid */}
-      <main className="flex-1 min-h-0 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 grid grid-cols-1 md:grid-cols-12 gap-4 overflow-y-auto md:overflow-hidden">
+      <main className="flex-1 min-h-0 max-w-7xl w-full mx-auto safe-px safe-pb sm:px-6 py-3 sm:py-4 grid grid-cols-1 md:grid-cols-12 [@media(max-height:520px)]:grid-cols-12 gap-3 sm:gap-4 overflow-y-auto md:overflow-hidden [@media(max-height:520px)]:overflow-hidden">
         {/* Left: Live Coastal 3D Showroom Viewport */}
-        <section className="md:col-span-5 flex flex-col rounded-3xl bg-white/[0.06] backdrop-blur-md border border-white/15 shadow-2xl overflow-hidden shrink-0 md:h-full">
+        <section className="md:col-span-5 [@media(max-height:520px)]:col-span-5 flex flex-col rounded-3xl bg-white/[0.06] backdrop-blur-md border border-white/15 shadow-2xl overflow-hidden shrink-0 md:h-full [@media(max-height:520px)]:h-full">
           <div
             ref={stageRef}
             onPointerDown={(e) => {
@@ -449,7 +449,7 @@ export function ArmoryView({
             onPointerLeave={() => {
               dragRef.current.active = false;
             }}
-            className="relative h-60 sm:h-72 md:flex-1 md:min-h-[240px] w-full bg-sky-200 cursor-grab active:cursor-grabbing"
+            className="relative h-52 sm:h-68 md:flex-1 md:min-h-[200px] [@media(max-height:520px)]:flex-1 [@media(max-height:520px)]:h-auto w-full bg-sky-200 cursor-grab active:cursor-grabbing"
           >
             <div className="pointer-events-none absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
               <div className="rounded-full bg-slate-950/50 backdrop-blur-md border border-white/20 px-3 py-1 text-[11px] font-medium text-white flex items-center gap-1.5">
@@ -590,7 +590,7 @@ export function ArmoryView({
         </section>
 
         {/* Right: Category Tabs & Sleek Glass Grid */}
-        <section className="md:col-span-7 flex flex-col gap-3 min-h-0 md:h-full">
+        <section className="md:col-span-7 [@media(max-height:520px)]:col-span-7 flex flex-col gap-3 min-h-0 md:h-full [@media(max-height:520px)]:h-full">
           <div className="shrink-0 grid grid-cols-2 sm:grid-cols-4 gap-1.5 rounded-2xl bg-white/[0.06] backdrop-blur-md border border-white/10 p-1">
             {[
               {id: 'cars', label: `Vehicles (${CAR_STYLES.length})`, icon: Car},
@@ -618,7 +618,7 @@ export function ArmoryView({
             })}
           </div>
 
-          <div className="flex-1 min-h-0 md:overflow-y-auto pr-1 pb-2">
+          <div className="flex-1 min-h-0 md:overflow-y-auto [@media(max-height:520px)]:overflow-y-auto pr-1 pb-2">
             {tab === 'runners' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {CHARACTER_SKINS.map((skin) => {
